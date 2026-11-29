@@ -41,7 +41,7 @@ describe("ESLint configuration", () => {
     "src/features/example/nested/Component.test.tsx",
   ])("applies TypeScript rules to %s", async (filePath: string) => {
     const config = await eslint.calculateConfigForFile(filePath)
-    expect(config?.rules["@typescript-eslint/no-unused-vars"]).toBeDefined()
+    expect(config?.rules?.["@typescript-eslint/no-unused-vars"]).toBeDefined()
     expect(await eslint.isPathIgnored(filePath)).toBe(false)
   })
 
