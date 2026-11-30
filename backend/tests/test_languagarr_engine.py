@@ -325,6 +325,17 @@ async def test_scan_handles_missing_season_and_media_info_shapes(db, sonarr) -> 
     assert not any("seriesId=4" in url for url in sonarr.urls)
 
 
+async def test_scan_skips_specials(db, sonarr) -> None:
+    special = _file(110, "jpn", score=0)
+    special["seasonNumber"] = 0
+    regular = _file(111, "jpn", score=0)
+    sonarr.files[1] = [special, regular]
+    sonarr.episodes[1] = [_episode(1110, 1, 110), _episode(1111, 1, 111)]
+    payload = await _service(db).scan()
+    assert [item["episode_file_id"] for item in payload["results"]] == [111]
+    assert payload["unknown"] == []
+
+
 async def test_scan_sorts_episodes_numerically(db, sonarr) -> None:
     sonarr.files[1] = [_file(108, "jpn", score=0), _file(109, "jpn", score=0)]
     sonarr.episodes[1] = [_episode(1100, 100, 108), _episode(1011, 11, 109)]

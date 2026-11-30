@@ -709,7 +709,9 @@ track in your target language(s)**. Configure **Sonarr** in **Settings** first.
 - **Rule** — the check reads Sonarr's `mediaInfo.audioLanguages` (the file's
   real audio tracks, not Sonarr's language label). Alternative spellings of a
   language count as the same one (`ger`/`deu`/`de`, `fre`/`fra`, `chi`/`zho`,
-  `en`/`english`). `und`/`zxx`/`mis`/`mul` are ignored. Files with no
+  `en`/`english`), and region tags fold to their language (`en-US`, `pt_BR`).
+  `und`/`zxx`/`mis`/`mul` are ignored. Specials (season 0) are never audited,
+  since OVAs, recaps and extras are rarely dubbed. Files with no
   audio-language data are listed as *Unknown audio* and never actioned.
 - **Scope** — series on the Sonarr quality profiles checked in Settings (default
   `Anime`), regardless of series type. The checklist is read live from Sonarr; a

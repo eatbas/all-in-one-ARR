@@ -17,6 +17,9 @@ unmonitored episodes are never searched: Sonarr runs API-triggered searches as
 user-invoked, which would otherwise bypass its own monitored check. A file with
 no searchable episode (all unmonitored, or none linked) is left out of the scan
 results altogether, since nothing could be done about it.
+
+Specials (season 0) are never audited: OVAs, recaps and extras are rarely
+dubbed, so flagging them would only queue searches that cannot succeed.
 """
 
 from __future__ import annotations
@@ -62,6 +65,10 @@ _ALWAYS_REQUEUE = "9999"
 
 NO_SEARCHABLE_EPISODES = "No searchable episodes linked to file"
 
+# Sonarr files specials (OVAs, recaps, extras) under season 0. They are rarely
+# dubbed, so the audit leaves them out.
+SPECIALS_SEASON = 0
+
 
 class LanguagarrScopeError(ValueError):
     """Raised when the configured quality profiles cannot be resolved in Sonarr."""
@@ -103,8 +110,13 @@ def _audit_file(
 
     The label covers every episode in the file; ``episode_ids`` (what a search
     targets) keeps only monitored episodes when ``monitored_only`` is set. A
-    compliant file, or one with no searchable episode, yields ``None``.
+    special (season 0), a compliant file, or one with no searchable episode,
+    yields ``None``.
     """
+    season_raw = episode_file.get("seasonNumber")
+    season = coerce_int(season_raw, 0) if season_raw is not None else None
+    if season == SPECIALS_SEASON:
+        return None
     verdict, audio = file_audio_verdict(episode_file, target_languages)
     if verdict.compliant:
         return None
@@ -119,8 +131,6 @@ def _audit_file(
     ]
     if not searchable:
         return None
-    season_raw = episode_file.get("seasonNumber")
-    season = coerce_int(season_raw, 0) if season_raw is not None else None
     score = coerce_int(episode_file.get("customFormatScore"), 0)
     languages = episode_file.get("languages")
     return AuditItem(
