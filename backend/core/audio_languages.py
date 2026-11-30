@@ -71,12 +71,17 @@ _CANONICAL: dict[str, str] = {
 def canonical_language(raw: str) -> str:
     """Fold one reported language spelling to its canonical code.
 
-    The value is trimmed and lower-cased; a known spelling maps to its catalogue
-    code, and anything else is returned as-is (lower-cased) so an uncatalogued
-    track still counts as a distinct language.
+    The value is trimmed and lower-cased. A BCP-47 tag such as ``en-US`` or
+    ``pt_BR`` (written by some web muxers, and passed through by Sonarr) is
+    reduced to its primary subtag, so ``en-US`` counts as English. A known
+    spelling maps to its catalogue code, and anything else is returned as-is
+    (lower-cased) so an uncatalogued track still counts as a distinct language.
     """
     code = raw.strip().lower()
-    return _CANONICAL.get(code, code)
+    if code in _CANONICAL:
+        return _CANONICAL[code]
+    primary = code.replace("_", "-").split("-", 1)[0]
+    return _CANONICAL.get(primary, code)
 
 
 def is_known_language(code: str) -> bool:

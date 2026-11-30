@@ -19,6 +19,12 @@ _ENGLISH = ("eng",)
         (" jpn / english ", "compliant", ("jpn", "eng")),
         ("eng/und/jpn", "compliant", ("eng", "jpn")),
         ("jpn/eng/por/spa", "compliant", ("jpn", "eng", "por", "spa")),
+        (
+            "ja-JP/en-US/es-LA/fr-FR/pt-BR/de-DE/ru-RU",
+            "compliant",
+            ("jpn", "eng", "spa", "fre", "por", "ger", "rus"),
+        ),
+        ("ja-JP/pt-BR", "missing_language", ("jpn", "por")),
         ("jpn/por", "missing_language", ("jpn", "por")),
         ("jpn", "missing_language", ("jpn",)),
         ("jpn/jpn", "missing_language", ("jpn",)),

@@ -25,6 +25,12 @@ from core.audio_languages import (
         ("zho", "chi"),
         ("nld", "dut"),
         ("nep", "nep"),
+        ("en-US", "eng"),
+        ("ja-JP", "jpn"),
+        ("pt-BR", "por"),
+        ("es-LA", "spa"),
+        ("pt_BR", "por"),
+        ("xx-YY", "xx-yy"),
         ("", ""),
     ],
 )
