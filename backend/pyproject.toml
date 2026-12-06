@@ -11,7 +11,7 @@ license = "MIT"
 authors = [{ name = "Eren Atbas" }]
 
 dependencies = [
-    "fastapi>=0.165.0,<1.0",
+    "fastapi>=0.165.2,<1.0",
     "uvicorn[standard]>=0.34,<1.0",
     # Intentional alpha hold: no fixed 4.x release for GHSA-9cfw-f3f9-7mm7.
     # Only in-memory/local scheduling is used; review any persistence change.

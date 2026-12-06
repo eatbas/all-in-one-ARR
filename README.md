@@ -940,27 +940,28 @@ uvicorn main:app --app-dir backend --port 3223
 
 The FastAPI app then serves `frontend/dist` at `/`.
 
-Dependency maintenance is assessed with Python **3.14.10**, Node **26.13.1**
-and its bundled npm **11.20.0**. Node **24.22.3** / npm **11.19.1** is also a
+Dependency maintenance is assessed with Python **3.14.10**, Node **26.14.0**
+and its bundled npm **11.21.3**. Node **24.23.0** / npm **11.21.3** is also a
 compatible local check environment. Python stays on 3.14.10; 3.15 is a separate
-interpreter migration. npm stays at the bundled 11.20.0; npm 12 is a separate
+interpreter migration. npm stays at the bundled 11.21.3; npm 12 is a separate
 package-manager migration because it blocks dependency lifecycle scripts unless
 they are explicitly allowed. TypeScript stays at **6.0.3** because
 `typescript-eslint@8.74.0` requires TypeScript `>=4.8.4 <6.1.0`. Dependabot
 therefore ignores TypeScript major and minor updates. APScheduler stays at
 **4.0.0a6**; see Notes & limitations below. Prettier is pinned exactly at
-**3.10.1**.
+**3.10.2**.
 
 Install the lock generator in the virtual environment and regenerate the universal
 Python lock from the repository root with the assessed versions:
 
 ```bash
-.venv/bin/python -m pip install pip==26.3 uv==0.13.10
+.venv/bin/python -m pip install pip==26.3 uv==0.13.13
 .venv/bin/uv pip compile --refresh backend/pyproject.toml --all-extras --universal --prerelease explicit \
-  --upgrade-package 'coverage==7.17.5' \
-  --upgrade-package 'httpx==0.29.0' \
-  --upgrade-package 'packaging==26.4' \
-  --upgrade-package 'uvicorn==0.55.0' \
+  --upgrade-package 'coverage==7.18.0' \
+  --upgrade-package 'fastapi==0.165.2' \
+  --upgrade-package 'idna==3.21' \
+  --upgrade-package 'opentelemetry-api==1.46.1' \
+  --upgrade-package 'pydantic-settings==2.16.4' \
   -o backend/requirements.lock
 ```
 
