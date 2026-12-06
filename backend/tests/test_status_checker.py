@@ -59,9 +59,22 @@ async def test_check_now_runs_and_returns_snapshot(checker) -> None:
     await checker.check_now()
     result = checker.get_statuses()
     assert result.last_check_at is not None
-    # Trakt plus every managed service, Plex included.
-    assert len(result.services) == 9
+    # Trakt plus every managed service, Plex and Telegram included.
+    assert len(result.services) == 10
     assert "plex" in result.services
+    assert "telegram" in result.services
+
+
+async def test_telegram_uses_the_non_sending_status_probe(checker) -> None:
+    telegram = checker._ctx.telegram
+    await checker._check_once()
+    result = checker.get_statuses()
+    assert result.services["telegram"].ok is True
+    assert result.services["telegram"].detail == "Connected to Telegram bot @bot"
+    telegram.status_probe.assert_awaited_once()
+    # The status checker must never post a test message to the chat.
+    telegram.test_connection.assert_not_awaited()
+    assert telegram.sent == []
 
 
 async def test_start_stop_lifecycle(checker) -> None:

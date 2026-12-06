@@ -17,9 +17,11 @@ language(s) (English by default), and
 replaces them through bounded Sonarr searches or a reviewed
 delete-and-search (searches off by default).
 It also includes **Remindarr**, which lists the downloaded episodes of Sonarr
-series carrying the tags you choose that you have not watched in **Plex** yet,
-newest first, with an unwatched count on its menu entry (off by default;
-read-only towards Sonarr and Plex).
+series carrying the tags you choose — or only the series you pick under a
+tag — that you have not watched in **Plex** yet, newest first, with an
+unwatched count on its menu entry (off by default; read-only towards Sonarr and
+Plex). It can also post newly found episodes to a **Telegram** chat (off by
+default).
 Its **Dashboard** is a read-only statistics page for every app it manages —
 the modules plus Sonarr, Radarr, Seer, SABnzbd and qBittorrent — with headline
 figures, one card per app, disk space, 7/30/90-day trends from daily snapshots,
@@ -78,6 +80,7 @@ backend/
       seer.py        # status check, create request
       arr_client.py  # outbound Radarr/Sonarr connection test
       plex.py        # read-only Plex Media Server client (X-Plex-Token header)
+      telegram.py    # Telegram Bot API client (getMe, sendMessage); token never logged
   modules/
     list_syncarr/         # poll/request, availability-driven removal, reconcile
     bandwidth_controllarr/  # pause SABnzbd while qBittorrent has active torrents
@@ -129,6 +132,8 @@ cp .env.example .env
 | `QBITTORRENT_API_KEY` | – | qBittorrent WebUI API key, requires qBittorrent ≥ 5.2.0 (seeds the store; settable in the UI) |
 | `PLEX_URL` | – | Base URL of Plex Media Server, e.g. `http://192.168.0.2:32400` (seeds the store; settable in the UI) |
 | `PLEX_TOKEN` | – | X-Plex-Token used by Remindarr; watch state is read for the account that owns it. Sent only as the `X-Plex-Token` header, never in a URL (seeds the store; settable in the UI) |
+| `TELEGRAM_BOT_TOKEN` | – | Bot token (from @BotFather) used for Remindarr's Telegram notifications. Never returned to the browser or logged (seeds the store; settable in the UI) |
+| `TELEGRAM_CHAT_ID` | – | Chat the bot posts to: a numeric chat id (negative for groups) or an `@channel` username (seeds the store; settable in the UI) |
 | `SYNC_INTERVAL_MIN` | `15` | Poll interval in minutes (seeds the store; settable in the UI) |
 | `AUTO_REMOVE_WHEN_AVAILABLE` | `false` | Auto-remove items from their Trakt list once Seer reports them available or partially available; deletes the Trakt entry and the Seer request, never the media files (seeds the store, settable in the UI). The legacy `AUTO_REMOVE_ON_IMPORT` name is still accepted. |
 | `BANDWIDTH_CONTROL_ENABLED` | `false` | Enable the Bandwidth-Controllarr loop (seeds the store; toggleable in the UI). Off by default so SABnzbd is never paused without opt-in. |
@@ -375,7 +380,7 @@ Sonarr/Radarr mount, trend charts and the recent activity feed. It is read-only:
 
 The dashboard **Settings** page is organised into tabs —
 **General**, **Database**, **Trakt**, **Seer**, **Sonarr**, **Radarr**, **TMDB**,
-**OMDb**, **SABnzbd**, **qBittorrent**, **Plex** — and manages every connection without
+**OMDb**, **SABnzbd**, **qBittorrent**, **Plex**, **Telegram** — and manages every connection without
 touching `.env`. All values are persisted server-side in `SETTINGS_STORE_PATH`.
 
 **General tab** (the default): the status-check interval and the
@@ -437,6 +442,20 @@ is stored in the service's API-key slot, sent only in the `X-Plex-Token`
 request header (never in a query string or log), and never returned in clear.
 Edits autosave after you stop typing. Plex also appears in the Dashboard's
 Integrations grid.
+
+**Telegram tab:** takes a **Bot token** and a **Chat id** (a numeric chat id,
+negative for groups, or an `@channel` username; anything else is rejected with
+`422`) and offers a **Send test message** button. The test checks the token with
+`getMe` and then posts a real "✅ All-in-One ARR test message" to the chat, so
+it reports either "Test message sent to chat …" or the reason Telegram gave
+("Telegram rejected the bot token", "Telegram rejected the chat id: …", or a
+rate-limit wait). The background status check only calls `getMe` and never
+posts. The token is stored in the service's API-key slot, never returned in
+clear, and never written to logs or activity entries. Edits autosave after you
+stop typing; anything typed while a save is in flight is kept and saved next.
+The test button stays disabled while an edit is unsaved or saving, so the test
+always uses the chat id and token shown. Telegram also appears at the end of
+the Dashboard's Integrations grid.
 
 ### Bandwidth-Controllarr page
 
@@ -777,6 +796,31 @@ reads from Sonarr and Plex; it never changes either.
   carries **any** checked tag. A newly checked tag Sonarr does not know is
   rejected (`422`); a saved tag Sonarr has since deleted stays listed as *not in
   Sonarr* so it can be unchecked, and simply matches no series.
+- **Series under a tag** — the chevron beside a tag expands it to list the
+  Sonarr series carrying that tag, in alphabetical order, 20 per page, with
+  **Previous** and **Next** once there are more than 20, and an "N of M series
+  selected" count across all pages. Unticking a series under a checked tag
+  turns the tag into a *partial* selection (shown as a dash): only the ticked
+  series are tracked, and series given that tag later are not added. Ticking
+  the tag itself again tracks all of its series. A picked series that has since
+  lost the tag stays listed as *(no longer tagged)* so it can be unticked; it
+  is not tracked unless it carries the tag again. At most 50 tags (full and partial) and 500
+  picked series can be selected.
+- **Telegram notifications** — **Send Telegram notifications** (off by default)
+  posts the episodes each refresh newly finds unwatched to the chat set in
+  **Settings → Telegram**; only that bot posts. Switching it on, and every
+  series that becomes tracked later, is a silent baseline: episodes already
+  unwatched then are never announced, only ones found afterwards. One message
+  per refresh lists the new episodes grouped by series (🔔 header, 🎬 series,
+  ▶️ `S01E03 — title`, 📊 total unwatched). A message that fits Telegram's
+  4096-character limit is sent whole; a longer one lists as many episodes as
+  fit and ends with "…and N more episodes". A failed send leaves
+  the episodes pending for the next refresh and never fails the refresh; an
+  episode watched before it could be sent is dropped. Activity entries record
+  each send, the first failure of a streak, and the recovery. If Telegram
+  accepts a message but the reply is lost, the episodes are sent again on the
+  next refresh. The setting shows "Telegram is not set up yet." while the bot
+  token or chat id is missing.
 - **Monitored only** (on by default) — unmonitored series and unmonitored
   episodes are skipped. Only episodes with a file in Sonarr count.
 - **Matching** — each series is matched to every Plex TV show whose GUIDs carry
@@ -1125,12 +1169,16 @@ after both check jobs have passed.
 - `POST /api/trakt/lists` – add a list by `{ "url": … }` or `{ owner_user, slug }`.
 - `DELETE /api/trakt/lists/{owner_user}/{slug}` – stop syncing a list.
 - `GET /api/settings/services` – masked connection state for every service
-  (seer, sonarr, radarr, tmdb, omdb, sabnzbd, qbittorrent, plex); each emits only
-  its own fields, with secrets reduced to `<field>_set` booleans.
+  (seer, sonarr, radarr, tmdb, omdb, sabnzbd, qbittorrent, plex, telegram); each
+  emits only its own fields, with secrets reduced to `<field>_set` booleans
+  (Telegram: `{ api_key_set, chat_id }`).
 - `PUT /api/settings/services/{name}` – update a service's fields
-  `{ url?, api_key? }` (only the fields it declares apply; Plex's X-Plex-Token
-  goes in `api_key`).
-- `POST /api/services/{name}/test` – test a service connection.
+  `{ url?, api_key?, chat_id? }` (only the fields it declares apply, and the
+  others are ignored; Plex's X-Plex-Token and Telegram's bot token go in
+  `api_key`). A Telegram `chat_id` that is neither numeric nor an `@username`
+  returns `422`.
+- `POST /api/services/{name}/test` – test a service connection. For Telegram
+  this sends a real test message to the saved chat.
 - `GET /api/settings/database` – storage overview: DB size, poster cache size,
   and row counts for `items`, `activity`, and `list_state`.
 - `POST /api/settings/database/clear-activity` – empty the activity log and
@@ -1217,14 +1265,25 @@ after both check jobs have passed.
   batch of searches now (`{ status, searched, failed, resolved }`, where
   `resolved` counts rows dropped because the file no longer needed a search).
 - `GET /api/remindarr/settings` / `PUT /api/remindarr/settings` – Remindarr
-  settings `{ enabled, interval_minutes, tag_ids, monitored_only }`. The `PUT`
-  returns the status; out-of-range values (interval 15–1440, at most 50 positive
-  tag ids) or a newly added tag id Sonarr does not know return `422`, `502` when
-  Sonarr cannot be read to check new tags, and a changed interval reschedules the
-  refresh.
+  settings `{ enabled, interval_minutes, tag_ids, series_picks, monitored_only,
+  notify_telegram }`, where `series_picks` is `[{ tag_id, series_ids }]` (the
+  partly selected tags). The `PUT` returns the status. It returns `422` for
+  out-of-range values (interval 15–1440, positive ids only), a pick tag listed
+  twice or also in `tag_ids`, more than 50 distinct tags across `tag_ids` and
+  `series_picks`, more than 500 picked series, or a newly added tag id or
+  tag/series pair Sonarr does not know; `502` when Sonarr cannot be read to
+  check them. The tag rules apply to the selection the update would save: a
+  field left out keeps its saved value, so sending only `series_picks` with a
+  tag that is saved in `tag_ids` (or the reverse) also returns `422` and changes
+  nothing. A changed interval reschedules the refresh, and switching
+  `notify_telegram` on starts a fresh silent baseline (a failed reset leaves it
+  off, so the request can be retried).
 - `GET /api/remindarr/tags` – Sonarr's tags `[{ id, label }]`, sorted by label,
   for the Settings checklist; `502` when Sonarr is unreachable.
-- `GET /api/remindarr/status` – settings, running flag, `plex_configured`, the
+- `GET /api/remindarr/series` – Sonarr's series `[{ id, title, tag_ids }]` for
+  the expandable tag panels, sorted by title; `502` when Sonarr is unreachable.
+- `GET /api/remindarr/status` – settings, running flag, `plex_configured`,
+  `telegram_configured` (bot token and chat id both set), the
   last success / attempt / error, `stale`, the selected tag ids Sonarr no longer
   reported (`missing_tag_ids`) and the stored counts (`unwatched`,
   `series_with_unwatched`, `tracked_series`, `unmatched_series`). Reads SQLite
@@ -1244,8 +1303,10 @@ after both check jobs have passed.
   actions and health warnings (`aio_arr_cleanarr_*`), and Remindarr refreshes
   by outcome (`aio_arr_remindarr_runs_total{status="success"|"error"|"skipped"}`)
   with the stored unwatched-episode and unmatched-series counts
-  (`aio_arr_remindarr_unwatched_episodes`, `aio_arr_remindarr_unmatched_series`).
-  The integration-health series include `plex`.
+  (`aio_arr_remindarr_unwatched_episodes`, `aio_arr_remindarr_unmatched_series`),
+  plus Telegram notifications by outcome
+  (`aio_arr_remindarr_notifications_total{status="sent"|"error"}`).
+  The integration-health series include `plex` and `telegram`.
 - `GET /api/trending?source=&media=&category=[&window=]` – normalised trending or
   popular items for the Trending page. `source` is
   `trakt|tmdb|seer|trakt-anime|tmdb-anime|anilist|trakt-animation|tmdb-animation|seer-animation`

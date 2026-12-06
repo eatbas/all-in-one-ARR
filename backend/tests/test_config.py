@@ -71,6 +71,8 @@ def test_service_seeds_shape() -> None:
         QBITTORRENT_API_KEY="qbt_key",
         PLEX_URL="http://plex:32400",
         PLEX_TOKEN="plex-token",
+        TELEGRAM_BOT_TOKEN="123:fake-bot-token",
+        TELEGRAM_CHAT_ID="-100123",
     )
     seeds = settings.service_seeds
     assert seeds["seer"] == {"url": "http://js:5055", "api_key": "jk"}
@@ -87,6 +89,8 @@ def test_service_seeds_shape() -> None:
     assert seeds["qbittorrent"] == {"url": "http://qb:8080", "api_key": "qbt_key"}
     # The X-Plex-Token seeds Plex's api_key slot.
     assert seeds["plex"] == {"url": "http://plex:32400", "api_key": "plex-token"}
+    # The bot token seeds Telegram's api_key slot, beside the chat id.
+    assert seeds["telegram"] == {"api_key": "123:fake-bot-token", "chat_id": "-100123"}
 
 
 def test_masked_hides_secrets() -> None:
@@ -100,6 +104,8 @@ def test_masked_hides_secrets() -> None:
         QBITTORRENT_API_KEY="qbt_key",
         PLEX_URL="http://plex:32400",
         PLEX_TOKEN="plex-token",
+        TELEGRAM_BOT_TOKEN="123:fake-bot-token",
+        TELEGRAM_CHAT_ID="-100123",
         **_VALID,
     )
     masked = settings.masked()
@@ -114,5 +120,8 @@ def test_masked_hides_secrets() -> None:
     assert masked["PLEX_TOKEN"] == "***"
     # The Plex URL is not a secret.
     assert masked["PLEX_URL"] == "http://plex:32400"
+    # The Telegram bot token is masked; the chat id is not a secret.
+    assert masked["TELEGRAM_BOT_TOKEN"] == "***"
+    assert masked["TELEGRAM_CHAT_ID"] == "-100123"
     # A non-secret field is shown in clear.
     assert masked["WEBHOOK_PORT"] == 3223

@@ -28,6 +28,7 @@ _SECRET_FIELDS = frozenset(
         "SABNZBD_API_KEY",
         "QBITTORRENT_API_KEY",
         "PLEX_TOKEN",
+        "TELEGRAM_BOT_TOKEN",
     }
 )
 
@@ -81,6 +82,10 @@ class Settings(BaseSettings):
     # ---- Plex (URL + X-Plex-Token; used by Remindarr's watch-state lookups) ----
     PLEX_URL: str = ""
     PLEX_TOKEN: str = ""
+
+    # ---- Telegram (bot token + chat id; used by Remindarr's notifications) ----
+    TELEGRAM_BOT_TOKEN: str = ""
+    TELEGRAM_CHAT_ID: str = ""
 
     # ---- Sync behaviour ----
     SYNC_INTERVAL_MIN: int = 15
@@ -180,6 +185,10 @@ class Settings(BaseSettings):
                 "api_key": self.QBITTORRENT_API_KEY,
             },
             "plex": {"url": self.PLEX_URL, "api_key": self.PLEX_TOKEN},
+            "telegram": {
+                "api_key": self.TELEGRAM_BOT_TOKEN,
+                "chat_id": self.TELEGRAM_CHAT_ID,
+            },
         }
 
     def masked(self) -> dict[str, Any]:

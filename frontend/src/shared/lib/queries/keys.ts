@@ -40,6 +40,7 @@ export const queryKeys = {
   remindarrStatus: ["remindarr", "status"] as const,
   remindarrSettings: ["remindarr", "settings"] as const,
   remindarrTags: ["remindarr", "tags"] as const,
+  remindarrSeries: ["remindarr", "series"] as const,
   remindarrResults: ["remindarr", "results"] as const,
   cleanarrStatus: ["cleanarr", "status"] as const,
   cleanarrSettings: ["cleanarr", "settings"] as const,

@@ -5,7 +5,7 @@ from __future__ import annotations
 import copy
 import posixpath
 import re
-from typing import Any
+from typing import Any, TypeIs
 
 from core.audio_languages import (
     DEFAULT_AUDIO_LANGUAGE,
@@ -451,18 +451,54 @@ def normalise_languagarr_settings(raw: dict[str, Any] | None = None) -> dict[str
 REMINDARR_INTERVAL_MIN = 15
 REMINDARR_INTERVAL_MAX = 1440
 REMINDARR_TAG_IDS_MAX = 50
+# Total series ids across every partly selected tag (``series_picks``).
+REMINDARR_SERIES_PICKS_MAX = 500
 
 # Remindarr: lists downloaded, unwatched episodes of Sonarr series carrying any
 # selected tag, using the Plex token owner's watch state. ``enabled`` gates both
 # the scheduled refresh and the manual one (a disabled module makes no upstream
-# call); an empty tag selection tracks nothing.
+# call); an empty selection tracks nothing.
+#
+# ``tag_ids`` are fully selected tags (every series carrying one is tracked,
+# including series tagged later). ``series_picks`` are partly selected tags:
+# ``[{tag_id, series_ids}]``, tracking only the listed series and only while
+# each still carries that tag. A tag is in at most one of the two.
 DEFAULT_REMINDARR_SETTINGS: dict[str, Any] = {
     "enabled": False,
     "interval_minutes": 60,
     "tag_ids": [],
+    "series_picks": [],
     # Unmonitored series and episodes are skipped by default, like Languagarr.
     "monitored_only": True,
+    # One Telegram message per refresh with newly found unwatched episodes.
+    "notify_telegram": False,
 }
+
+
+def _is_positive_id(value: Any) -> TypeIs[int]:
+    """Whether ``value`` is a positive integer id (booleans excluded)."""
+    return isinstance(value, int) and not isinstance(value, bool) and value > 0
+
+
+_TRUE_FLAGS = frozenset({"true", "1", "yes", "on"})
+
+
+def _opt_in_flag(value: Any) -> bool:
+    """Parse a persisted opt-in flag; anything not clearly "on" is off.
+
+    Used where switching on shares data with a third party (Telegram), so
+    Python truthiness is not enough: the string ``"false"`` must stay off. A
+    bool is taken as is, the integers ``1`` and ``0`` map to on and off, and a
+    string is on only when it is one of :data:`_TRUE_FLAGS` (case-insensitive).
+    Missing, malformed and every other value is off.
+    """
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, int):
+        return value == 1
+    if isinstance(value, str):
+        return value.strip().casefold() in _TRUE_FLAGS
+    return False
 
 
 def _normalise_remindarr_tag_ids(value: Any) -> list[int]:
@@ -475,17 +511,68 @@ def _normalise_remindarr_tag_ids(value: Any) -> list[int]:
         return []
     tag_ids: list[int] = []
     for entry in value:
-        if isinstance(entry, bool) or not isinstance(entry, int) or entry <= 0:
-            continue
-        if entry not in tag_ids:
+        if _is_positive_id(entry) and entry not in tag_ids:
             tag_ids.append(entry)
     return tag_ids[:REMINDARR_TAG_IDS_MAX]
 
 
+def _normalise_pick_series_ids(value: Any, budget: int) -> list[int]:
+    """Return a pick's unique positive series ids in order, at most ``budget``."""
+    if not isinstance(value, list):
+        return []
+    series_ids: list[int] = []
+    for entry in value:
+        if len(series_ids) >= budget:
+            break
+        if _is_positive_id(entry) and entry not in series_ids:
+            series_ids.append(entry)
+    return series_ids
+
+
+def _normalise_remindarr_series_picks(
+    value: Any, full_tag_ids: list[int]
+) -> list[dict[str, Any]]:
+    """Return valid ``{tag_id, series_ids}`` picks in their original order.
+
+    Non-list input yields no picks. An entry is dropped when it is not a dict,
+    its ``tag_id`` is not a positive integer, repeats an earlier pick's tag, or
+    is already fully selected in ``full_tag_ids`` (full wins). Series ids are
+    de-duplicated and non-positive ones dropped; a pick left with no series is
+    dropped. Distinct tags (full plus picked) are capped at
+    :data:`REMINDARR_TAG_IDS_MAX` and series ids in total at
+    :data:`REMINDARR_SERIES_PICKS_MAX`, keeping the earliest entries.
+    """
+    if not isinstance(value, list):
+        return []
+    picks: list[dict[str, Any]] = []
+    seen_tags = set(full_tag_ids)
+    series_budget = REMINDARR_SERIES_PICKS_MAX
+    for entry in value:
+        if len(seen_tags) >= REMINDARR_TAG_IDS_MAX or series_budget <= 0:
+            break
+        if not isinstance(entry, dict):
+            continue
+        tag_id = entry.get("tag_id")
+        if not _is_positive_id(tag_id) or tag_id in seen_tags:
+            continue
+        series_ids = _normalise_pick_series_ids(entry.get("series_ids"), series_budget)
+        if not series_ids:
+            continue
+        seen_tags.add(tag_id)
+        series_budget -= len(series_ids)
+        picks.append({"tag_id": tag_id, "series_ids": series_ids})
+    return picks
+
+
 def normalise_remindarr_settings(raw: dict[str, Any] | None = None) -> dict[str, Any]:
-    """Merge and validate persisted Remindarr settings with safe defaults."""
+    """Merge and validate persisted Remindarr settings with safe defaults.
+
+    Stores written before per-series picks and Telegram notifications existed
+    normalise to no picks and notifications off, so tracking is unchanged.
+    """
     raw = raw or {}
     defaults = DEFAULT_REMINDARR_SETTINGS
+    tag_ids = _normalise_remindarr_tag_ids(raw.get("tag_ids"))
     return {
         "enabled": bool(raw.get("enabled", defaults["enabled"])),
         "interval_minutes": bounded_int(
@@ -494,8 +581,12 @@ def normalise_remindarr_settings(raw: dict[str, Any] | None = None) -> dict[str,
             minimum=REMINDARR_INTERVAL_MIN,
             maximum=REMINDARR_INTERVAL_MAX,
         ),
-        "tag_ids": _normalise_remindarr_tag_ids(raw.get("tag_ids")),
+        "tag_ids": tag_ids,
+        "series_picks": _normalise_remindarr_series_picks(
+            raw.get("series_picks"), tag_ids
+        ),
         "monitored_only": bool(raw.get("monitored_only", defaults["monitored_only"])),
+        "notify_telegram": _opt_in_flag(raw.get("notify_telegram")),
     }
 
 

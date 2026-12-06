@@ -44,6 +44,7 @@ const SERVICES: ServicesSettings = {
   sabnzbd: { url: "", api_key_set: false },
   qbittorrent: { url: "", api_key_set: false },
   plex: { url: "", api_key_set: false },
+  telegram: { api_key_set: false, chat_id: "" },
 }
 
 const lists: ListSummary[] = [

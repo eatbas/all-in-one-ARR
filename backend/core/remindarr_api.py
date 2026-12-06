@@ -2,17 +2,19 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Annotated, Literal
+from typing import TYPE_CHECKING, Annotated, Literal, Self
 
 from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from core.clients.plex import PlexClientError
 from core.clients.servarr import ServarrClientError
 from core.context import SyncAlreadyRunning
+from core.remindarr_selection import check_remindarr_selection
 from core.settings_normalisers import (
     REMINDARR_INTERVAL_MAX,
     REMINDARR_INTERVAL_MIN,
+    REMINDARR_SERIES_PICKS_MAX,
     REMINDARR_TAG_IDS_MAX,
 )
 
@@ -22,16 +24,39 @@ if TYPE_CHECKING:  # pragma: no cover
 UnmatchedReasonLiteral = Literal["no_tvdb_id", "not_in_plex"]
 
 
+class RemindarrSeriesPick(BaseModel):
+    """A partly selected tag: only these series of the tag are tracked.
+
+    A picked series is tracked only while it still carries ``tag_id``.
+    """
+
+    tag_id: Annotated[int, Field(ge=1)]
+    series_ids: Annotated[
+        list[Annotated[int, Field(ge=1)]],
+        Field(min_length=1, max_length=REMINDARR_SERIES_PICKS_MAX),
+    ]
+
+
 class RemindarrSettings(BaseModel):
     enabled: bool
     interval_minutes: int
-    # Sonarr tag ids; a series is tracked when it carries any of them.
+    # Fully selected Sonarr tag ids; every series carrying one is tracked.
     tag_ids: list[int]
+    # Partly selected tags; never overlaps ``tag_ids``.
+    series_picks: list[RemindarrSeriesPick]
     monitored_only: bool
+    # Send one Telegram message per refresh with newly found unwatched episodes.
+    notify_telegram: bool
 
 
 class RemindarrSettingsUpdate(BaseModel):
-    """Partial settings update; bounds are the normaliser's, exposed in OpenAPI."""
+    """Partial settings update; bounds are the normaliser's, exposed in OpenAPI.
+
+    The model validator rejects selections the normaliser would otherwise
+    silently repair: a tag both fully and partly selected, a tag picked twice,
+    more than :data:`REMINDARR_TAG_IDS_MAX` distinct tags or more than
+    :data:`REMINDARR_SERIES_PICKS_MAX` picked series in total.
+    """
 
     enabled: bool | None = None
     interval_minutes: (
@@ -45,7 +70,26 @@ class RemindarrSettingsUpdate(BaseModel):
         ]
         | None
     ) = None
+    series_picks: (
+        Annotated[list[RemindarrSeriesPick], Field(max_length=REMINDARR_TAG_IDS_MAX)]
+        | None
+    ) = None
     monitored_only: bool | None = None
+    notify_telegram: bool | None = None
+
+    @model_validator(mode="after")
+    def _check_selection(self) -> Self:
+        """Reject overlapping, duplicated or oversized tag and series selections.
+
+        Only the fields present in the body are checked here; the merged
+        selection a partial update would persist is checked against the saved
+        settings by the engine before anything is written.
+        """
+        check_remindarr_selection(
+            self.tag_ids or [],
+            [(pick.tag_id, len(pick.series_ids)) for pick in self.series_picks or []],
+        )
+        return self
 
 
 class RemindarrTag(BaseModel):
@@ -53,6 +97,14 @@ class RemindarrTag(BaseModel):
 
     id: int
     label: str
+
+
+class RemindarrSeriesOption(BaseModel):
+    """A Sonarr series offered under an expanded tag, with all of its tag ids."""
+
+    id: int
+    title: str
+    tag_ids: list[int]
 
 
 class RemindarrCounts(BaseModel):
@@ -68,6 +120,8 @@ class RemindarrStatus(BaseModel):
     settings: RemindarrSettings
     running: bool
     plex_configured: bool
+    # A Telegram bot token and chat id are stored (no request is made).
+    telegram_configured: bool
     last_success_at: str | None
     last_attempt_at: str | None
     last_error: str | None
@@ -157,7 +211,9 @@ def create_remindarr_router(ctx: AppContext) -> APIRouter:
         except ServarrClientError as exc:
             raise HTTPException(status_code=502, detail=str(exc)) from exc
         except ValueError as exc:
-            # An unknown newly selected tag (RemindarrTagError).
+            # An unknown newly selected tag (RemindarrTagError), a newly picked
+            # series that does not carry its tag (RemindarrPickError), or a
+            # merged selection that breaks the selection invariant.
             raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     @router.get("/tags", response_model=list[RemindarrTag])
@@ -166,6 +222,19 @@ def create_remindarr_router(ctx: AppContext) -> APIRouter:
             raise _unavailable()
         try:
             return await ctx.remindarr_tags()
+        except ServarrClientError as exc:
+            raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+    @router.get("/series", response_model=list[RemindarrSeriesOption])
+    async def get_series() -> list[dict]:
+        """List every Sonarr series with its tag ids (one live Sonarr read).
+
+        503 while Remindarr is not wired; 502 when Sonarr cannot be read.
+        """
+        if ctx.remindarr_series is None:
+            raise _unavailable()
+        try:
+            return await ctx.remindarr_series()
         except ServarrClientError as exc:
             raise HTTPException(status_code=502, detail=str(exc)) from exc
 

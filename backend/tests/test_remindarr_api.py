@@ -12,7 +12,7 @@ from core.clients.plex import PlexClientError
 from core.context import SyncAlreadyRunning
 from core.remindarr_api import create_remindarr_router
 from modules.remindarr.client import RemindarrClientError
-from modules.remindarr.engine import RemindarrTagError
+from modules.remindarr.engine import RemindarrPickError, RemindarrTagError
 from tests.conftest import make_ctx
 
 _COUNTS = {
@@ -71,6 +71,7 @@ def _status(ctx) -> dict:
         "settings": ctx.settings_store.remindarr_settings(),
         "running": False,
         "plex_configured": True,
+        "telegram_configured": False,
         "last_success_at": "2026-11-21T09:00:00+00:00",
         "last_attempt_at": "2026-11-21T10:00:00+00:00",
         "last_error": "Plex rejected the token",
@@ -85,6 +86,9 @@ def _wired_ctx(db):
     ctx.remindarr_status = AsyncMock(return_value=_status(ctx))
     ctx.remindarr_results = AsyncMock(return_value=_RESULTS)
     ctx.remindarr_tags = AsyncMock(return_value=[{"id": 1, "label": "anime"}])
+    ctx.remindarr_series = AsyncMock(
+        return_value=[{"id": 4, "title": "Starfall Academy", "tag_ids": [1, 2]}]
+    )
     ctx.remindarr_run_now = AsyncMock(
         return_value={
             "status": "success",
@@ -105,7 +109,9 @@ def test_settings_are_readable_before_setup(db) -> None:
         "enabled": False,
         "interval_minutes": 60,
         "tag_ids": [],
+        "series_picks": [],
         "monitored_only": True,
+        "notify_telegram": False,
     }
 
 
@@ -114,6 +120,7 @@ def test_settings_are_readable_before_setup(db) -> None:
     [
         ("put", "/api/remindarr/settings"),
         ("get", "/api/remindarr/tags"),
+        ("get", "/api/remindarr/series"),
         ("get", "/api/remindarr/status"),
         ("get", "/api/remindarr/results"),
         ("post", "/api/remindarr/run"),
@@ -135,6 +142,22 @@ def test_status_results_and_tags(db) -> None:
     assert status["counts"] == _COUNTS
     assert client.get("/api/remindarr/results").json() == _RESULTS
     assert client.get("/api/remindarr/tags").json() == [{"id": 1, "label": "anime"}]
+    assert status["telegram_configured"] is False
+
+
+def test_series_lists_sonarr_series(db) -> None:
+    ctx = _wired_ctx(db)
+    resp = build_client(ctx).get("/api/remindarr/series")
+    assert resp.status_code == 200
+    assert resp.json() == [{"id": 4, "title": "Starfall Academy", "tag_ids": [1, 2]}]
+
+
+def test_series_map_sonarr_error_to_502(db) -> None:
+    ctx = _wired_ctx(db)
+    ctx.remindarr_series.side_effect = RemindarrClientError("down")
+    resp = build_client(ctx).get("/api/remindarr/series")
+    assert resp.status_code == 502
+    assert resp.json()["detail"] == "down"
 
 
 def test_put_settings_passes_only_set_fields(db) -> None:
@@ -158,6 +181,35 @@ def test_put_settings_passes_only_set_fields(db) -> None:
         {"tag_ids": [-1]},
         {"tag_ids": list(range(1, 52))},
         {"tag_ids": ["anime"]},
+        {"series_picks": [{"tag_id": 0, "series_ids": [1]}]},
+        {"series_picks": [{"tag_id": 1, "series_ids": []}]},
+        {"series_picks": [{"tag_id": 1, "series_ids": [0]}]},
+        {"series_picks": [{"tag_id": 1, "series_ids": list(range(1, 502))}]},
+        # A tag cannot be both fully and partly selected.
+        {"tag_ids": [1], "series_picks": [{"tag_id": 1, "series_ids": [5]}]},
+        # A tag appears in series_picks at most once.
+        {
+            "series_picks": [
+                {"tag_id": 1, "series_ids": [5]},
+                {"tag_id": 1, "series_ids": [6]},
+            ]
+        },
+        # More than 50 distinct tags across full and partial selections.
+        {
+            "tag_ids": list(range(1, 41)),
+            "series_picks": [
+                {"tag_id": 100 + index, "series_ids": [index + 1]}
+                for index in range(11)
+            ],
+        },
+        # More than 500 picked series in total.
+        {
+            "series_picks": [
+                {"tag_id": 1, "series_ids": list(range(1, 301))},
+                {"tag_id": 2, "series_ids": list(range(301, 502))},
+            ]
+        },
+        {"notify_telegram": "sometimes"},
     ],
 )
 def test_put_settings_rejects_out_of_bounds_input(db, body: dict) -> None:
@@ -175,6 +227,31 @@ def test_put_settings_maps_unknown_tag_to_422(db) -> None:
     resp = build_client(ctx).put("/api/remindarr/settings", json={"tag_ids": [8]})
     assert resp.status_code == 422
     assert resp.json()["detail"] == "Unknown Sonarr tag id: 8"
+
+
+def test_put_settings_accepts_picks_and_notifications(db) -> None:
+    ctx = _wired_ctx(db)
+    body = {
+        "tag_ids": [1],
+        "series_picks": [{"tag_id": 2, "series_ids": [5, 6]}],
+        "notify_telegram": True,
+    }
+    resp = build_client(ctx).put("/api/remindarr/settings", json=body)
+    assert resp.status_code == 200
+    ctx.remindarr_update_settings.assert_awaited_once_with(body)
+
+
+def test_put_settings_maps_invalid_pick_to_422(db) -> None:
+    ctx = _wired_ctx(db)
+    ctx.remindarr_update_settings.side_effect = RemindarrPickError(
+        "Picked series not found in Sonarr with that tag: series 5 under tag 2"
+    )
+    resp = build_client(ctx).put(
+        "/api/remindarr/settings",
+        json={"series_picks": [{"tag_id": 2, "series_ids": [5]}]},
+    )
+    assert resp.status_code == 422
+    assert resp.json()["detail"].startswith("Picked series not found")
 
 
 def test_put_settings_maps_sonarr_error_to_502(db) -> None:

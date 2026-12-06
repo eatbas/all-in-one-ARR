@@ -166,4 +166,7 @@ class StatusChecker:
             "sabnzbd": self._ctx.sabnzbd,
             "qbittorrent": self._ctx.qbittorrent,
             "plex": self._ctx.plex,
+            # Telegram's status_probe only calls getMe; its test_connection
+            # posts a message and must never run on this schedule.
+            "telegram": self._ctx.telegram,
         }

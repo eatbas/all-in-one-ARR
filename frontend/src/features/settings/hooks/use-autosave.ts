@@ -8,6 +8,8 @@ const AUTOSAVE_DELAY_MS = 800
  * already in-flight. It also suppresses re-submission of an identical body
  * after a failed save settles back to `isPending === false`, preventing the
  * same failed payload from being retried automatically every debounce cycle.
+ * `onSuccess` receives the body that was saved, so a caller can acknowledge
+ * exactly the edits that body carried and keep any made while it was in flight.
  */
 export function useAutosave<TBody>({
   body,
@@ -20,7 +22,7 @@ export function useAutosave<TBody>({
   draftRevision: number
   mutate: (body: TBody, options?: { onSuccess?: () => void }) => void
   isPending: boolean
-  onSuccess: () => void
+  onSuccess: (savedBody: TBody) => void
 }): void {
   const lastSubmittedRevisionRef = useRef<number | null>(null)
 
@@ -37,7 +39,7 @@ export function useAutosave<TBody>({
 
     const timer = window.setTimeout(() => {
       lastSubmittedRevisionRef.current = draftRevision
-      mutate(body, { onSuccess })
+      mutate(body, { onSuccess: () => onSuccess(body) })
     }, AUTOSAVE_DELAY_MS)
     return () => window.clearTimeout(timer)
   }, [body, draftRevision, isPending, mutate, onSuccess])

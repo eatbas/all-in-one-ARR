@@ -290,6 +290,40 @@ def test_backfills_plex_into_existing_store_without_it(tmp_path) -> None:
     }
 
 
+def test_backfills_telegram_into_existing_store_without_it(tmp_path) -> None:
+    # A store written before Telegram existed gains it from the env seed.
+    path = tmp_path / "settings.json"
+    SettingsStore(str(path)).load_or_seed(client_id="cid", client_secret="sec")
+    data = json.loads(path.read_text())
+    data["services"].pop("telegram")
+    path.write_text(json.dumps(data), encoding="utf-8")
+
+    store = SettingsStore(str(path))
+    store.load_or_seed(
+        client_id="cid",
+        client_secret="sec",
+        services={"telegram": {"api_key": "123:fake-bot-token", "chat_id": " 42 "}},
+    )
+    assert store.service_fields("telegram") == {
+        "api_key": "123:fake-bot-token",
+        "chat_id": "42",
+    }
+    assert store.masked_services()["telegram"] == {
+        "api_key_set": True,
+        "chat_id": "42",
+    }
+    saved = json.loads(path.read_text())
+    assert saved["services"]["telegram"]["chat_id"] == "42"
+
+
+def test_update_service_fields_strips_the_telegram_chat_id(tmp_path) -> None:
+    store = SettingsStore(str(tmp_path / "settings.json"))
+    store.load_or_seed(client_id="c", client_secret="s")
+    store.update_service_fields("telegram", chat_id=" @my_channel ")
+    assert store.service_fields("telegram")["chat_id"] == "@my_channel"
+    assert store.service_fields("telegram")["api_key"] == ""
+
+
 def test_update_service_connection_leaves_unset_fields(tmp_path) -> None:
     store = SettingsStore(str(tmp_path / "settings.json"))
     store.load_or_seed(client_id="c", client_secret="s")

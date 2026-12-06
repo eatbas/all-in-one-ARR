@@ -127,6 +127,7 @@ export type ServiceName =
   | "sabnzbd"
   | "qbittorrent"
   | "plex"
+  | "telegram"
 
 /**
  * A service's masked connection. Fields are optional because services differ in
@@ -140,6 +141,8 @@ export interface ServiceConnection {
   api_key_2_set?: boolean
   api_key_3_set?: boolean
   api_key_4_set?: boolean
+  /** Telegram only: the chat the bot posts to (not a secret). */
+  chat_id?: string
 }
 
 /** Response of `GET`/`PUT /api/settings/services[/{name}]`. */
@@ -152,6 +155,8 @@ export interface UpdateServicePayload {
   api_key_2?: string
   api_key_3?: string
   api_key_4?: string
+  /** Telegram only: a numeric chat id or a public `@username`. */
+  chat_id?: string
 }
 
 /** Response of `POST /api/services/{name}/test`. */

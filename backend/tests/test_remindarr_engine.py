@@ -23,185 +23,29 @@ from core.app_metrics import (
     remindarr_unwatched_episodes,
     scheduler_job_runs_total,
 )
-from core.clients.plex import PlexClient, PlexClientError
+from core.clients.plex import PlexClientError
+from core.clients.telegram import TelegramClientError
 from core.context import SyncAlreadyRunning
 from core.remindarr_api import create_remindarr_router
 from modules.remindarr import engine as engine_module
 from modules.remindarr import remindarr_job, setup
 from modules.remindarr.client import (
     RemindarrClientError,
-    RemindarrSonarrClient,
     client_for,
 )
-from modules.remindarr.engine import RemindarrService, RemindarrTagError
+from modules.remindarr.engine import (
+    RemindarrPickError,
+    RemindarrService,
+    RemindarrTagError,
+)
 from tests.conftest import StubSettingsStore, make_ctx
-
-_PLEX_SERVICE = {"url": "http://plex:32400", "api_key": "plex-token"}
-
-
-def _series(
-    series_id: int, tags: list[int], tvdb_id: int | None, **extra: Any
-) -> dict[str, Any]:
-    return {
-        "id": series_id,
-        "title": f"Series {series_id}",
-        "titleSlug": f"series-{series_id}",
-        "tags": tags,
-        "tvdbId": tvdb_id,
-        "monitored": True,
-        **extra,
-    }
-
-
-def _ep(
-    episode_id: int, season: int, number: int, file_id: int, **extra: Any
-) -> dict[str, Any]:
-    return {
-        "id": episode_id,
-        "seasonNumber": season,
-        "episodeNumber": number,
-        "episodeFileId": file_id,
-        "title": f"Episode {number}",
-        "airDateUtc": f"2026-11-{number:02d}T00:00:00Z",
-        "monitored": True,
-        **extra,
-    }
-
-
-class FakeSonarr:
-    """Minimal read-only Sonarr v3 API: status, tags, series, episodes, files."""
-
-    def __init__(self) -> None:
-        self.status: dict[str, Any] = {"appName": "Sonarr", "version": "4.0.20"}
-        self.tags: list[Any] = [
-            {"id": 2, "label": "watch-together"},
-            {"id": 1, "label": "anime"},
-            {"id": 3, "label": "Kids"},
-            {"id": 0, "label": "zero"},
-            {"id": 4, "label": "  "},
-            "bad",
-        ]
-        self.series = [
-            _series(1, [1], 101),
-            _series(2, [2], None),
-            _series(3, [1, 3], 103),
-            _series(4, [3], 104),
-            _series(5, [1], 105, monitored=False),
-            _series(6, [2], 106),
-        ]
-        self.episodes: dict[int, list[dict[str, Any]]] = {
-            1: [
-                _ep(11, 1, 1, 111),
-                _ep(12, 1, 2, 112),
-                _ep(13, 1, 3, 113),
-                _ep(14, 1, 4, 0),
-                _ep(15, 1, 5, 115, monitored=False),
-            ],
-            2: [_ep(21, 1, 1, 211)],
-            3: [_ep(31, 1, 1, 311)],
-            6: [_ep(61, 1, 1, 0)],
-        }
-        self.files: dict[int, list[dict[str, Any]]] = {
-            1: [
-                {"id": 111, "dateAdded": "2026-11-18T10:00:00Z"},
-                {"id": 112, "dateAdded": "2026-11-21T06:00:00Z"},
-                {"id": 113, "dateAdded": "2026-11-19T10:00:00Z"},
-            ],
-            2: [{"id": 211, "dateAdded": "2026-11-17T10:00:00Z"}],
-            3: [{"id": 311, "dateAdded": "2026-11-20T10:00:00Z"}],
-        }
-        self.fail: dict[str, int] = {}
-        self.paths: list[str] = []
-
-    def handler(self, request: httpx.Request) -> httpx.Response:
-        path = request.url.path
-        self.paths.append(path)
-        if code := self.fail.get(path):
-            return httpx.Response(code)
-        if path == "/api/v3/system/status":
-            return httpx.Response(200, json=self.status)
-        if path == "/api/v3/tag":
-            return httpx.Response(200, json=self.tags)
-        if path == "/api/v3/series":
-            return httpx.Response(200, json=self.series)
-        series_id = int(request.url.params["seriesId"])
-        if path == "/api/v3/episode":
-            return httpx.Response(200, json=self.episodes.get(series_id, []))
-        return httpx.Response(200, json=self.files.get(series_id, []))
-
-    def client(self) -> RemindarrSonarrClient:
-        http = httpx.AsyncClient(transport=httpx.MockTransport(self.handler))
-        return RemindarrSonarrClient(
-            app="sonarr", base_url="http://sonarr", api_key="key", http_client=http
-        )
-
-
-def _leaf(season: int, number: int, views: int | None = None) -> dict[str, Any]:
-    leaf: dict[str, Any] = {"parentIndex": season, "index": number}
-    if views is not None:
-        leaf["viewCount"] = views
-    return leaf
-
-
-class FakePlex:
-    """Minimal Plex Media Server: sections, shows with GUIDs, ``allLeaves``."""
-
-    def __init__(self) -> None:
-        self.sections = [
-            {"key": "1", "type": "show"},
-            {"key": "2", "type": "movie"},
-            {"key": "3", "type": "show"},
-        ]
-        self.shows: dict[str, list[dict[str, Any]]] = {
-            "1": [
-                {"ratingKey": "100", "title": "S1", "Guid": [{"id": "tvdb://101"}]},
-                {"ratingKey": "400", "title": "S4", "Guid": [{"id": "tvdb://104"}]},
-            ],
-            # A 4K library holding the same show again.
-            "3": [
-                {"ratingKey": "200", "title": "S1 4K", "Guid": [{"id": "tvdb://101"}]}
-            ],
-        }
-        self.leaves: dict[str, list[dict[str, Any]]] = {
-            "100": [_leaf(1, 1), _leaf(1, 2, 0)],
-            "200": [_leaf(1, 1, 2)],
-            "400": [_leaf(1, 1)],
-        }
-        self.fail: int | None = None
-        # Raw ``MediaContainer`` bodies served instead of the fake library.
-        self.containers: dict[str, dict[str, Any]] = {}
-        self.paths: list[str] = []
-        self.tokens: set[str] = set()
-
-    def handler(self, request: httpx.Request) -> httpx.Response:
-        path = request.url.path
-        self.paths.append(path)
-        self.tokens.add(request.headers["X-Plex-Token"])
-        if self.fail is not None:
-            return httpx.Response(self.fail)
-        if path in self.containers:
-            return httpx.Response(200, json={"MediaContainer": self.containers[path]})
-        if path == "/library/sections":
-            return httpx.Response(
-                200, json={"MediaContainer": {"Directory": self.sections}}
-            )
-        if path.endswith("/all"):
-            key = path.split("/")[3]
-            return httpx.Response(
-                200, json={"MediaContainer": {"Metadata": self.shows[key]}}
-            )
-        key = path.split("/")[3]
-        return httpx.Response(
-            200, json={"MediaContainer": {"Metadata": self.leaves[key]}}
-        )
-
-    def client(self) -> PlexClient:
-        http = httpx.AsyncClient(transport=httpx.MockTransport(self.handler))
-        return PlexClient(
-            base_url=_PLEX_SERVICE["url"],
-            api_key=_PLEX_SERVICE["api_key"],
-            http_client=http,
-        )
+from tests.remindarr_fakes import (
+    PLEX_SERVICE,
+    FakePlex,
+    FakeSonarr,
+    plex_leaf,
+    sonarr_series,
+)
 
 
 @pytest.fixture
@@ -224,13 +68,18 @@ def frozen_now(monkeypatch) -> datetime:
 
 
 def _service(
-    db, plex: FakePlex, *, plex_configured: bool = True, **settings: Any
+    db,
+    plex: FakePlex,
+    *,
+    plex_configured: bool = True,
+    telegram: dict[str, str] | None = None,
+    **settings: Any,
 ) -> RemindarrService:
     merged = {"enabled": True, "tag_ids": [1, 2, 9], **settings}
-    store = StubSettingsStore(
-        remindarr_settings=merged,
-        services={"plex": dict(_PLEX_SERVICE) if plex_configured else {"url": ""}},
-    )
+    services = {"plex": dict(PLEX_SERVICE) if plex_configured else {"url": ""}}
+    if telegram is not None:
+        services["telegram"] = telegram
+    store = StubSettingsStore(remindarr_settings=merged, services=services)
     return RemindarrService(make_ctx(db=db, settings_store=store, plex=plex.client()))
 
 
@@ -480,7 +329,7 @@ async def test_watched_series_keeps_its_episodes_not_in_plex(
 ) -> None:
     del sonarr
     # Series 1: S1E1 watched in the 4K copy, S1E2 now watched, S1E3 not in Plex.
-    plex.leaves["100"] = [_leaf(1, 1), _leaf(1, 2, 1)]
+    plex.leaves["100"] = [plex_leaf(1, 1), plex_leaf(1, 2, 1)]
     service = _service(db, plex)
 
     result = await service.run_now()
@@ -665,6 +514,170 @@ async def test_unreachable_sonarr_while_validating_new_tags(
     assert service.settings()["tag_ids"] == []
 
 
+# ---- series and per-series picks ----
+
+
+async def test_series_lists_titles_and_tags_sorted(
+    db, sonarr: FakeSonarr, plex: FakePlex
+) -> None:
+    sonarr.series = [
+        sonarr_series(7, [3, 1], None, title="banana"),
+        sonarr_series(8, [], None, title="Apple"),
+        sonarr_series(9, [2], None, title="apple"),
+        sonarr_series(0, [1], None, title="No id"),
+        sonarr_series(10, [1], None, title="  "),
+    ]
+    assert await _service(db, plex).series() == [
+        {"id": 8, "title": "Apple", "tag_ids": []},
+        {"id": 9, "title": "apple", "tag_ids": [2]},
+        {"id": 7, "title": "banana", "tag_ids": [1, 3]},
+    ]
+    assert sonarr.paths == ["/api/v3/series"]
+
+
+async def test_refresh_tracks_only_picked_series_and_reports_missing_pick_tags(
+    db, sonarr: FakeSonarr, plex: FakePlex
+) -> None:
+    del sonarr
+    picks = [{"tag_id": 1, "series_ids": [3]}, {"tag_id": 9, "series_ids": [7]}]
+    service = _service(db, plex, tag_ids=[], series_picks=picks)
+    result = await service.run_now()
+    assert result["tracked_series"] == 1
+    assert [row["series_id"] for row in service._ctx.db.remindarr_series_rows()] == [3]
+    assert (await service.status())["missing_tag_ids"] == [9]
+
+
+async def test_new_pick_is_validated_and_saved(
+    db, sonarr: FakeSonarr, plex: FakePlex
+) -> None:
+    # Tag 1 is converted from fully selected to a pick of two of its series.
+    service = _service(db, plex, tag_ids=[1])
+    settings = await service.update_settings(
+        {"tag_ids": [], "series_picks": [{"tag_id": 1, "series_ids": [1, 3]}]}
+    )
+    assert settings["tag_ids"] == []
+    assert settings["series_picks"] == [{"tag_id": 1, "series_ids": [1, 3]}]
+    # The tag was already saved, so only the series are read.
+    assert sonarr.paths == ["/api/v3/series"]
+
+
+async def test_new_pick_of_a_series_without_the_tag_is_rejected(
+    db, sonarr: FakeSonarr, plex: FakePlex
+) -> None:
+    del sonarr
+    service = _service(db, plex, tag_ids=[1])
+    with pytest.raises(
+        RemindarrPickError, match="series 2 under tag 1, series 99 under tag 1"
+    ):
+        await service.update_settings(
+            {"tag_ids": [], "series_picks": [{"tag_id": 1, "series_ids": [3, 2, 99]}]}
+        )
+    assert service.settings()["tag_ids"] == [1]
+    assert service.settings()["series_picks"] == []
+
+
+async def test_new_pick_tag_must_exist_in_sonarr(
+    db, sonarr: FakeSonarr, plex: FakePlex
+) -> None:
+    service = _service(db, plex, tag_ids=[])
+    with pytest.raises(RemindarrTagError, match="Unknown Sonarr tag id: 8"):
+        await service.update_settings(
+            {"series_picks": [{"tag_id": 8, "series_ids": [1]}]}
+        )
+    assert sonarr.paths == ["/api/v3/tag"]
+
+
+async def test_saved_stale_pick_is_kept_without_asking_sonarr(
+    db, sonarr: FakeSonarr, plex: FakePlex
+) -> None:
+    # Series 99 was picked earlier and has since been deleted in Sonarr.
+    service = _service(
+        db, plex, tag_ids=[], series_picks=[{"tag_id": 1, "series_ids": [3, 99]}]
+    )
+    settings = await service.update_settings(
+        {"series_picks": [{"tag_id": 1, "series_ids": [99]}]}
+    )
+    assert settings["series_picks"] == [{"tag_id": 1, "series_ids": [99]}]
+    assert sonarr.paths == []
+
+
+async def test_status_reports_whether_telegram_is_configured(
+    db, sonarr: FakeSonarr, plex: FakePlex
+) -> None:
+    del sonarr
+    assert (await _service(db, plex).status())["telegram_configured"] is False
+    configured = _service(db, plex, telegram={"api_key": "1:t", "chat_id": "42"})
+    assert (await configured.status())["telegram_configured"] is True
+
+
+# ---- Telegram notifications ----
+
+
+async def test_refresh_sends_only_newly_found_episodes(
+    db, sonarr: FakeSonarr, plex: FakePlex
+) -> None:
+    del sonarr
+    service = _service(db, plex, notify_telegram=True)
+    telegram = service._ctx.telegram
+    await service.run_now()
+    # The existing backlog (S01E02) is baselined silently.
+    assert telegram.sent == []
+    # Plex now lists S01E03, unwatched: it is newly found.
+    plex.leaves["100"].append(plex_leaf(1, 3))
+    result = await service.run_now()
+    assert result["unwatched"] == 2
+    assert telegram.sent == [
+        "🔔 New episodes to watch\n\n🎬 Series 1\n  ▶️ S01E03 — Episode 3\n\n"
+        "📊 2 unwatched in total"
+    ]
+    assert "Remindarr Telegram notification sent" in _activity(service)
+    await service.run_now()
+    assert len(telegram.sent) == 1
+
+
+async def test_telegram_failure_never_fails_the_refresh(
+    db, sonarr: FakeSonarr, plex: FakePlex
+) -> None:
+    del sonarr
+    service = _service(db, plex, notify_telegram=True)
+    ctx = service._ctx
+    ctx.remindarr_run_now = service.run_now
+    await service.run_now()
+    plex.leaves["100"].append(plex_leaf(1, 3))
+    ctx.telegram.fail_with = TelegramClientError("Telegram rejected the bot token")
+    app = FastAPI()
+    app.include_router(create_remindarr_router(ctx))
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as api:
+        resp = await api.post("/api/remindarr/run")
+    assert resp.status_code == 200
+    assert resp.json()["status"] == "success"
+    assert resp.json()["unwatched"] == 2
+    status = await service.status()
+    assert status["stale"] is False
+    assert status["last_error"] is None
+    assert ctx.db.remindarr_counts()["unwatched"] == 2
+    assert "Remindarr Telegram notification failed" in _activity(service)
+
+
+async def test_switching_notifications_on_resets_their_state(
+    db, sonarr: FakeSonarr, plex: FakePlex
+) -> None:
+    del sonarr
+    service = _service(db, plex)
+    db.remindarr_notify_reconcile([1], [(11, 1)], now="2026-12-06T10:00:00+00:00")
+    db.remindarr_set_notify_state(last_error="boom", last_sent_at=None)
+    await service.update_settings({"notify_telegram": False})
+    assert db.remindarr_notify_state()["last_error"] == "boom"
+    await service.update_settings({"notify_telegram": True})
+    assert db.remindarr_notify_state()["last_error"] is None
+    assert db.remindarr_notify_reconcile([1], [(11, 1)], now="x") == []
+    # Saving again while already on keeps the baseline.
+    db.remindarr_notify_reconcile([1], [(11, 1), (12, 1)], now="x")
+    await service.update_settings({"notify_telegram": True})
+    assert db.remindarr_notify_reconcile([1], [(11, 1), (12, 1)], now="x") == [12]
+
+
 # ---- module wiring ----
 
 
@@ -672,7 +685,7 @@ async def test_setup_registers_callables_and_reschedules_on_interval_change(
     db, sonarr: FakeSonarr, plex: FakePlex
 ) -> None:
     del sonarr
-    store = StubSettingsStore(services={"plex": dict(_PLEX_SERVICE)})
+    store = StubSettingsStore(services={"plex": dict(PLEX_SERVICE)})
     ctx = make_ctx(db=db, settings_store=store, plex=plex.client())
     ctx.db.remindarr_replace_results(
         [
@@ -699,7 +712,7 @@ async def test_setup_registers_callables_and_reschedules_on_interval_change(
     }
     # Gauges start from the stored results.
     assert _value(remindarr_unmatched_series) == 1
-    for name in ("status", "results", "tags", "run_now", "update_settings"):
+    for name in ("status", "results", "tags", "series", "run_now", "update_settings"):
         assert getattr(ctx, f"remindarr_{name}") is not None
 
     status = await ctx.remindarr_update_settings({"enabled": True})

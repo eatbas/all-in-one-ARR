@@ -21,6 +21,7 @@ def test_service_names_and_order() -> None:
         "sabnzbd",
         "qbittorrent",
         "plex",
+        "telegram",
     )
     # BY_NAME indexes every descriptor by its name.
     assert set(BY_NAME) == set(SERVICE_NAMES)
@@ -39,6 +40,11 @@ def test_descriptor_field_shapes() -> None:
     assert BY_NAME["plex"].fields == ("url", "api_key")
     assert BY_NAME["plex"].secret_fields == ("api_key",)
     assert BY_NAME["plex"].default_url == ""
+    # Telegram keeps its bot token in api_key; chat_id is not secret.
+    assert BY_NAME["telegram"].label == "Telegram"
+    assert BY_NAME["telegram"].fields == ("api_key", "chat_id")
+    assert BY_NAME["telegram"].secret_fields == ("api_key",)
+    assert BY_NAME["telegram"].default_url == "https://api.telegram.org"
 
 
 def test_empty_values_holds_exactly_the_declared_fields() -> None:
@@ -59,6 +65,10 @@ def test_masked_entry_masks_only_secret_fields() -> None:
     assert masked_entry(
         BY_NAME["qbittorrent"], {"url": "http://qb", "api_key": "k"}
     ) == {"url": "http://qb", "api_key_set": True}
+    # Telegram: the chat id in clear, the bot token reduced to a boolean.
+    assert masked_entry(
+        BY_NAME["telegram"], {"api_key": "123:secret", "chat_id": "-100123"}
+    ) == {"api_key_set": True, "chat_id": "-100123"}
 
 
 def test_every_secret_field_is_a_declared_field() -> None:

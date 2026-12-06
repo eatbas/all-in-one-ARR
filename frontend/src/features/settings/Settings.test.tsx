@@ -149,6 +149,7 @@ const SERVICES: ServicesSettings = {
   sabnzbd: { url: "", api_key_set: false },
   qbittorrent: { url: "", api_key_set: false },
   plex: { url: "", api_key_set: false },
+  telegram: { api_key_set: false, chat_id: "" },
 }
 
 let updateMutate: ReturnType<typeof vi.fn>
@@ -1124,6 +1125,172 @@ describe("Settings — service tabs", () => {
 
     await user.click(screen.getByRole("button", { name: "Test connection" }))
     expect(serviceTestMutate).toHaveBeenCalledWith("plex")
+  })
+
+  it("renders the Telegram tab with a masked bot token and a chat id field", async () => {
+    const user = userEvent.setup()
+    render(<Settings />)
+    await user.click(screen.getByRole("tab", { name: "Telegram" }))
+    expect(
+      screen.getByText("Connection settings for Telegram."),
+    ).toBeInTheDocument()
+    expect(screen.getByLabelText("Bot token")).toHaveAttribute(
+      "type",
+      "password",
+    )
+    expect(screen.getByLabelText("Chat id")).toHaveValue("")
+    expect(screen.getByLabelText("Chat id")).toHaveAttribute(
+      "placeholder",
+      "-1001234567890 or @channel",
+    )
+    // Telegram has no URL field and no API key label.
+    expect(screen.queryByText("URL")).not.toBeInTheDocument()
+    expect(screen.queryByText("API key")).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole("button", { name: "Test connection" }),
+    ).not.toBeInTheDocument()
+    await expectHelpTooltip(
+      user,
+      "Explain Chat id",
+      "Numeric chat id (negative for groups) or @channel username the bot posts to.",
+    )
+  })
+
+  it("shows the saved Telegram chat id with a saved hint", async () => {
+    vi.mocked(useServiceSettings).mockReturnValue(
+      queryResult<ServicesSettings>({
+        ...SERVICES,
+        telegram: { api_key_set: true, chat_id: "-1001234567890" },
+      }),
+    )
+    const user = userEvent.setup()
+    render(<Settings />)
+    await user.click(screen.getByRole("tab", { name: "Telegram" }))
+    expect(screen.getByLabelText("Chat id")).toHaveValue("-1001234567890")
+    expect(screen.getAllByText("Saved")).toHaveLength(2)
+    expect(screen.queryByText("Not set")).not.toBeInTheDocument()
+  })
+
+  it("autosaves only the Telegram chat id when only it changed", async () => {
+    const user = userEvent.setup()
+    render(<Settings />)
+    await user.click(screen.getByRole("tab", { name: "Telegram" }))
+    vi.useFakeTimers()
+
+    act(() => {
+      fireEvent.change(screen.getByLabelText("Chat id"), {
+        target: { value: "-1001234567890" },
+      })
+    })
+    expect(serviceUpdateMutate).not.toHaveBeenCalled()
+
+    act(() => vi.advanceTimersByTime(800))
+    expect(serviceUpdateMutate).toHaveBeenCalledTimes(1)
+    expect(serviceUpdateMutate).toHaveBeenCalledWith({
+      name: "telegram",
+      body: { chat_id: "-1001234567890" },
+    })
+
+    vi.useRealTimers()
+  })
+
+  it("autosaves the Telegram bot token and chat id together", async () => {
+    const user = userEvent.setup()
+    render(<Settings />)
+    await user.click(screen.getByRole("tab", { name: "Telegram" }))
+    vi.useFakeTimers()
+
+    act(() => {
+      fireEvent.change(screen.getByLabelText("Bot token"), {
+        target: { value: "123456:FAKE-test-token_abcdefghijklmnopqrstu" },
+      })
+      fireEvent.change(screen.getByLabelText("Chat id"), {
+        target: { value: "@homelab" },
+      })
+    })
+    act(() => vi.advanceTimersByTime(800))
+    expect(serviceUpdateMutate).toHaveBeenCalledWith({
+      name: "telegram",
+      body: {
+        api_key: "123456:FAKE-test-token_abcdefghijklmnopqrstu",
+        chat_id: "@homelab",
+      },
+    })
+
+    vi.useRealTimers()
+  })
+
+  it("does not resave an unchanged Telegram chat id", async () => {
+    vi.mocked(useServiceSettings).mockReturnValue(
+      queryResult<ServicesSettings>({
+        ...SERVICES,
+        telegram: { api_key_set: true, chat_id: "-1001234567890" },
+      }),
+    )
+    const user = userEvent.setup()
+    render(<Settings />)
+    await user.click(screen.getByRole("tab", { name: "Telegram" }))
+    vi.useFakeTimers()
+
+    act(() => {
+      fireEvent.change(screen.getByLabelText("Chat id"), {
+        target: { value: " -1001234567890 " },
+      })
+    })
+    act(() => vi.advanceTimersByTime(800))
+    expect(serviceUpdateMutate).not.toHaveBeenCalled()
+
+    vi.useRealTimers()
+  })
+
+  it("shows a saving hint on the chat id while the Telegram update is pending", async () => {
+    vi.mocked(useUpdateServiceSettings).mockReturnValue(
+      mutation(serviceUpdateMutate, true),
+    )
+    const user = userEvent.setup()
+    render(<Settings />)
+    await user.click(screen.getByRole("tab", { name: "Telegram" }))
+    // The chat id hint follows the save; the bot token keeps its key hint.
+    expect(screen.getByText("Saving…")).toBeInTheDocument()
+  })
+
+  it("sends a Telegram test message and shows its detail", async () => {
+    vi.mocked(useTestService).mockReturnValue(
+      mutation(serviceTestMutate, false, {
+        ok: true,
+        detail: "Test message sent to chat -1001234567890.",
+      }),
+    )
+    const user = userEvent.setup()
+    render(<Settings />)
+    await user.click(screen.getByRole("tab", { name: "Telegram" }))
+    await user.click(screen.getByRole("button", { name: "Send test message" }))
+    expect(serviceTestMutate).toHaveBeenCalledWith("telegram")
+    expect(
+      screen.getByText("Test message sent to chat -1001234567890."),
+    ).toBeInTheDocument()
+    await expectHelpTooltip(
+      user,
+      "Explain Send test message",
+      "Checks the saved bot token, then posts a test message to the chat. Nothing else is changed.",
+    )
+  })
+
+  it("shows a rejected Telegram chat id from the test", async () => {
+    vi.mocked(useTestService).mockReturnValue(
+      mutation(serviceTestMutate, false, {
+        ok: false,
+        detail: "Telegram rejected the chat id: Bad Request: chat not found",
+      }),
+    )
+    const user = userEvent.setup()
+    render(<Settings />)
+    await user.click(screen.getByRole("tab", { name: "Telegram" }))
+    expect(
+      screen.getByText(
+        "Telegram rejected the chat id: Bad Request: chat not found",
+      ),
+    ).toBeInTheDocument()
   })
 
   it("does not autosave qBittorrent when nothing changed", async () => {

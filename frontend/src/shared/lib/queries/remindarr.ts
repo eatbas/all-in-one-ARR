@@ -10,6 +10,7 @@ import { toast } from "sonner"
 
 import {
   getRemindarrResults,
+  getRemindarrSeries,
   getRemindarrSettings,
   getRemindarrStatus,
   getRemindarrTags,
@@ -17,6 +18,7 @@ import {
   updateRemindarrSettings,
   type RemindarrResults,
   type RemindarrRunResult,
+  type RemindarrSeriesOption,
   type RemindarrSettings,
   type RemindarrSettingsUpdate,
   type RemindarrStatus,
@@ -86,6 +88,31 @@ export function useRemindarrTags(): UseQueryResult<RemindarrTag[]> {
   return useQuery({
     queryKey: queryKeys.remindarrTags,
     queryFn: getRemindarrTags,
+  })
+}
+
+/**
+ * Sonarr's series for the expanded tags in the Settings checklist (a live
+ * Sonarr read). Pass `enabled: false` until a tag is first expanded, so the
+ * whole library is only fetched when needed; the cached list then serves every
+ * panel.
+ *
+ * The list stays fresh (`staleTime: Infinity`) for the rest of the settings
+ * session, so collapsing the last tag (which disables the query) and expanding
+ * one again reuses it instead of reading the whole library again. It sits
+ * under the `["remindarr"]` prefix, so a settings save or a refresh still
+ * invalidates it explicitly, and the next expansion reads it again.
+ */
+export function useRemindarrSeries({
+  enabled,
+}: {
+  enabled: boolean
+}): UseQueryResult<RemindarrSeriesOption[]> {
+  return useQuery({
+    queryKey: queryKeys.remindarrSeries,
+    queryFn: getRemindarrSeries,
+    enabled,
+    staleTime: Infinity,
   })
 }
 

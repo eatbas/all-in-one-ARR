@@ -23,6 +23,16 @@ def test_configure_logging_sets_level_and_single_handler() -> None:
     assert logger.level == logging.INFO
 
 
+def test_configure_logging_holds_http_loggers_at_warning() -> None:
+    # httpx logs request URLs (which carry a Telegram bot token) at INFO.
+    logging.getLogger("httpx").setLevel(logging.DEBUG)
+    logging.getLogger("httpcore").setLevel(logging.DEBUG)
+    configure_logging("DEBUG")
+    assert logging.getLogger("httpx").level == logging.WARNING
+    assert logging.getLogger("httpcore").level == logging.WARNING
+    configure_logging("INFO")
+
+
 def test_configure_logging_unknown_level_falls_back_to_info() -> None:
     configure_logging("NONSENSE")
     assert logging.getLogger("aio_arr").level == logging.INFO

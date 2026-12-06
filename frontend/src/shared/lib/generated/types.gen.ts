@@ -2461,6 +2461,44 @@ export type RemindarrSeriesGroup = {
 };
 
 /**
+ * RemindarrSeriesOption
+ *
+ * A Sonarr series offered under an expanded tag, with all of its tag ids.
+ */
+export type RemindarrSeriesOption = {
+    /**
+     * Id
+     */
+    id: number;
+    /**
+     * Tag Ids
+     */
+    tag_ids: Array<number>;
+    /**
+     * Title
+     */
+    title: string;
+};
+
+/**
+ * RemindarrSeriesPick
+ *
+ * A partly selected tag: only these series of the tag are tracked.
+ *
+ * A picked series is tracked only while it still carries ``tag_id``.
+ */
+export type RemindarrSeriesPick = {
+    /**
+     * Series Ids
+     */
+    series_ids: Array<number>;
+    /**
+     * Tag Id
+     */
+    tag_id: number;
+};
+
+/**
  * RemindarrSettings
  */
 export type RemindarrSettings = {
@@ -2477,6 +2515,14 @@ export type RemindarrSettings = {
      */
     monitored_only: boolean;
     /**
+     * Notify Telegram
+     */
+    notify_telegram: boolean;
+    /**
+     * Series Picks
+     */
+    series_picks: Array<RemindarrSeriesPick>;
+    /**
      * Tag Ids
      */
     tag_ids: Array<number>;
@@ -2486,6 +2532,11 @@ export type RemindarrSettings = {
  * RemindarrSettingsUpdate
  *
  * Partial settings update; bounds are the normaliser's, exposed in OpenAPI.
+ *
+ * The model validator rejects selections the normaliser would otherwise
+ * silently repair: a tag both fully and partly selected, a tag picked twice,
+ * more than :data:`REMINDARR_TAG_IDS_MAX` distinct tags or more than
+ * :data:`REMINDARR_SERIES_PICKS_MAX` picked series in total.
  */
 export type RemindarrSettingsUpdate = {
     /**
@@ -2500,6 +2551,14 @@ export type RemindarrSettingsUpdate = {
      * Monitored Only
      */
     monitored_only?: boolean | null;
+    /**
+     * Notify Telegram
+     */
+    notify_telegram?: boolean | null;
+    /**
+     * Series Picks
+     */
+    series_picks?: Array<RemindarrSeriesPick> | null;
     /**
      * Tag Ids
      */
@@ -2540,6 +2599,10 @@ export type RemindarrStatus = {
      * Stale
      */
     stale: boolean;
+    /**
+     * Telegram Configured
+     */
+    telegram_configured: boolean;
 };
 
 /**
@@ -2971,6 +3034,10 @@ export type UpdateServiceRequest = {
      * Api Key 4
      */
     api_key_4?: string | null;
+    /**
+     * Chat Id
+     */
+    chat_id?: string | null;
     /**
      * Url
      */
@@ -3999,6 +4066,24 @@ export type PostRunApiRemindarrRunPostResponses = {
 };
 
 export type PostRunApiRemindarrRunPostResponse = PostRunApiRemindarrRunPostResponses[keyof PostRunApiRemindarrRunPostResponses];
+
+export type GetSeriesApiRemindarrSeriesGetData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/remindarr/series';
+};
+
+export type GetSeriesApiRemindarrSeriesGetResponses = {
+    /**
+     * Response Get Series Api Remindarr Series Get
+     *
+     * Successful Response
+     */
+    200: Array<RemindarrSeriesOption>;
+};
+
+export type GetSeriesApiRemindarrSeriesGetResponse = GetSeriesApiRemindarrSeriesGetResponses[keyof GetSeriesApiRemindarrSeriesGetResponses];
 
 export type GetSettingsApiRemindarrSettingsGetData = {
     body?: never;

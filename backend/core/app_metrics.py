@@ -149,9 +149,16 @@ remindarr_unmatched_series = Gauge(
     "aio_arr_remindarr_unmatched_series",
     "Tagged Sonarr series Remindarr could not match to a Plex show",
 )
+remindarr_notifications_total = Counter(
+    "aio_arr_remindarr_notifications_total",
+    "Remindarr Telegram notification sends by outcome",
+    ("status",),
+)
 
 # Closed Remindarr run outcomes: ``skipped`` is a run while disabled.
 REMINDARR_RUN_STATUSES = ("success", "error", "skipped")
+# Closed Remindarr Telegram notification outcomes.
+REMINDARR_NOTIFICATION_STATUSES = ("sent", "error")
 
 # Closed Cleanarr label values, initialised so dashboards see zero series.
 CLEANARR_RUN_STATUSES = ("completed", "skipped", "error")
@@ -177,6 +184,7 @@ def initialise_metrics() -> None:
         "sabnzbd",
         "qbittorrent",
         "plex",
+        "telegram",
     ):
         service_status.labels(service).set(0)
         service_last_check_timestamp_seconds.labels(service).set(0)
@@ -225,6 +233,8 @@ def _initialise_remindarr_metrics() -> None:
     """Initialise Remindarr's closed label set and zero its gauges."""
     for status in REMINDARR_RUN_STATUSES:
         remindarr_runs_total.labels(status)
+    for status in REMINDARR_NOTIFICATION_STATUSES:
+        remindarr_notifications_total.labels(status)
     remindarr_unwatched_episodes.set(0)
     remindarr_unmatched_series.set(0)
 
@@ -373,6 +383,11 @@ def update_cleanarr_health_warnings(count: int) -> None:
 def record_remindarr_run(*, status: str) -> None:
     """Record one Remindarr refresh outcome (``success``/``error``/``skipped``)."""
     remindarr_runs_total.labels(status).inc()
+
+
+def record_remindarr_notification(*, status: str) -> None:
+    """Record one Remindarr Telegram send outcome (``sent``/``error``)."""
+    remindarr_notifications_total.labels(status).inc()
 
 
 def update_remindarr_counts(*, unwatched: int, unmatched_series: int) -> None:

@@ -2,8 +2,9 @@
 
 Nothing here performs I/O, so every rule is unit-testable on plain payloads:
 
-* **Scope:** a Sonarr series is tracked when it carries **any** selected tag
-  (and is monitored, when ``monitored_only``); within it only downloaded
+* **Scope:** a Sonarr series is tracked when it carries **any** fully selected
+  tag, or is picked under a tag it currently carries (and is monitored, when
+  ``monitored_only``); within it only downloaded
   episodes (``episodeFileId > 0``) count, monitored ones when required.
 * **Matching:** a series matches every Plex show whose ``Guid`` list carries
   its ``tvdb://`` id; episodes match by season and episode number.
@@ -30,7 +31,7 @@ def _is_monitored(item: Mapping[str, Any]) -> bool:
     return bool(item.get("monitored", True))
 
 
-def _tag_ids(series: Mapping[str, Any]) -> set[int]:
+def series_tag_ids(series: Mapping[str, Any]) -> set[int]:
     """Return a Sonarr series' integer tag ids (anything else is ignored)."""
     tags = series.get("tags")
     if not isinstance(tags, list):
@@ -38,20 +39,42 @@ def _tag_ids(series: Mapping[str, Any]) -> set[int]:
     return {tag for tag in tags if isinstance(tag, int) and not isinstance(tag, bool)}
 
 
-def select_series(
-    series: Iterable[dict[str, Any]], tag_ids: Iterable[int], monitored_only: bool
-) -> list[dict[str, Any]]:
-    """Return the series carrying any of ``tag_ids`` (monitored when required).
+def _is_selected(
+    item: Mapping[str, Any], full: set[int], picks: dict[int, set[int]]
+) -> bool:
+    """Whether a series carries a full tag, or is picked under a tag it carries."""
+    tags = series_tag_ids(item)
+    if tags & full:
+        return True
+    series_id = coerce_int(item.get("id"), 0)
+    return any(series_id in picks.get(tag_id, ()) for tag_id in tags)
 
-    An empty selection tracks nothing: any-of semantics can only narrow scope.
+
+def select_series(
+    series: Iterable[dict[str, Any]],
+    tag_ids: Iterable[int],
+    series_picks: Iterable[Mapping[str, Any]],
+    monitored_only: bool,
+) -> list[dict[str, Any]]:
+    """Return the selected series (monitored ones when required).
+
+    A series is selected when it carries any fully selected tag in
+    ``tag_ids``, or when a pick (``{tag_id, series_ids}``) lists it under a tag
+    it **currently** carries. A picked series that lost the tag, or no longer
+    exists in Sonarr, is therefore simply not tracked. An empty selection
+    tracks nothing: any-of semantics can only narrow scope.
     """
-    wanted = set(tag_ids)
-    if not wanted:
+    full = set(tag_ids)
+    picks: dict[int, set[int]] = {}
+    for pick in series_picks:
+        picks.setdefault(int(pick["tag_id"]), set()).update(pick["series_ids"])
+    if not full and not picks:
         return []
     return [
         item
         for item in series
-        if _tag_ids(item) & wanted and (not monitored_only or _is_monitored(item))
+        if _is_selected(item, full, picks)
+        and (not monitored_only or _is_monitored(item))
     ]
 
 

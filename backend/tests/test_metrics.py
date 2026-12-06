@@ -26,7 +26,9 @@ from core.app_metrics import (
     record_deletarr_scan,
     record_findarr_run,
     record_findarr_search,
+    record_remindarr_notification,
     record_sync_run,
+    remindarr_notifications_total,
     scheduler_job_runs_total,
     service_status,
     sync_runs_total,
@@ -54,6 +56,15 @@ def test_initialise_metrics_includes_plex_service_label() -> None:
     assert service_status.labels("plex")._value.get() == 0
     update_service_metrics("plex", ok=True, checked_at=123)
     assert service_status.labels("plex")._value.get() == 1
+
+
+def test_initialise_metrics_includes_telegram_and_notification_labels() -> None:
+    initialise_metrics()
+    assert service_status.labels("telegram")._value.get() == 0
+    before = remindarr_notifications_total.labels("sent")._value.get()
+    record_remindarr_notification(status="sent")
+    assert remindarr_notifications_total.labels("sent")._value.get() == before + 1
+    assert remindarr_notifications_total.labels("error")._value.get() >= 0
 
 
 @pytest.mark.asyncio

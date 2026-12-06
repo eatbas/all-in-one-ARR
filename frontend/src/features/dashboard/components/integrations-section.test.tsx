@@ -33,6 +33,7 @@ const emptyServiceSettings: ServicesSettings = {
   sabnzbd: { url: "", api_key_set: false },
   qbittorrent: { url: "", api_key_set: false },
   plex: { url: "", api_key_set: false },
+  telegram: { api_key_set: false, chat_id: "" },
 }
 
 const checkNowMutate = vi.fn()
@@ -75,13 +76,13 @@ describe("IntegrationsSection", () => {
     ).toHaveClass("grid-cols-2", "gap-3", "sm:grid-cols-4")
   })
 
-  it("lists a Plex tile at the end of the integrations grid", () => {
+  it("lists Plex, then Telegram, at the end of the integrations grid", () => {
     render(<IntegrationsSection />)
 
     const titles = screen
       .getAllByText(/.+/, { selector: "[data-slot='card-title']" })
       .map((title) => title.textContent)
-    expect(titles.at(-1)).toBe("Plex")
+    expect(titles.slice(-2)).toEqual(["Plex", "Telegram"])
   })
 
   it("renders integration status and the last check before 'Check now'", () => {

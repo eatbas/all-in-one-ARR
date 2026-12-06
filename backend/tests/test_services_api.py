@@ -248,3 +248,88 @@ def test_put_omdb_clearing_one_key_keeps_the_others(db) -> None:
     assert body["omdb"]["api_key_set"] is True
     assert body["omdb"]["api_key_2_set"] is False
     assert ctx.settings_store.service_fields("omdb")["api_key"] == "k1"
+
+
+# ---- Telegram (bot token + chat id) ----
+
+_BOT_TOKEN = "123456:FAKE-test-token_abcdefghijklmnopqrstu"
+
+
+def test_put_telegram_service_applies_token_and_chat_id(db) -> None:
+    ctx = make_ctx(db=db)
+    resp = build_client(ctx).put(
+        "/api/settings/services/telegram",
+        json={"api_key": _BOT_TOKEN, "chat_id": " -1001234567890 "},
+    )
+    assert resp.status_code == 200
+    # The chat id is returned in clear; the bot token never is.
+    assert resp.json()["telegram"] == {
+        "api_key_set": True,
+        "chat_id": " -1001234567890 ",
+    }
+    assert _BOT_TOKEN not in resp.text
+    ctx.telegram.update_credentials.assert_called_once_with(
+        api_key=_BOT_TOKEN, chat_id=" -1001234567890 "
+    )
+    assert "Telegram connection saved" in _activity_actions(ctx)
+
+
+def test_put_telegram_accepts_a_channel_username(db) -> None:
+    ctx = make_ctx(db=db)
+    resp = build_client(ctx).put(
+        "/api/settings/services/telegram", json={"chat_id": "@my_channel"}
+    )
+    assert resp.status_code == 200
+    assert resp.json()["telegram"]["chat_id"] == "@my_channel"
+
+
+def test_put_telegram_blank_chat_id_clears_it(db) -> None:
+    ctx = make_ctx(db=db)
+    client = build_client(ctx)
+    client.put("/api/settings/services/telegram", json={"chat_id": "42"})
+    body = client.put("/api/settings/services/telegram", json={"chat_id": ""}).json()
+    assert body["telegram"]["chat_id"] == ""
+
+
+def test_put_telegram_rejects_an_invalid_chat_id(db) -> None:
+    ctx = make_ctx(db=db)
+    resp = build_client(ctx).put(
+        "/api/settings/services/telegram",
+        json={"api_key": _BOT_TOKEN, "chat_id": "my chat"},
+    )
+    assert resp.status_code == 422
+    assert resp.json() == {
+        "detail": "Chat id must be a numeric chat id or an @channel username"
+    }
+    # Nothing is saved or pushed into the client.
+    assert ctx.settings_store.service_fields("telegram") == {
+        "api_key": "",
+        "chat_id": "",
+    }
+    ctx.telegram.update_credentials.assert_not_called()
+
+
+def test_put_plex_ignores_an_unused_chat_id(db) -> None:
+    ctx = make_ctx(db=db)
+    client = build_client(ctx)
+    resp = client.put(
+        "/api/settings/services/plex",
+        json={"url": "http://plex:32400", "chat_id": "not a chat id"},
+    )
+    assert resp.status_code == 200
+    assert resp.json()["plex"]["url"] == "http://plex:32400"
+    assert "chat_id" not in resp.json()["plex"]
+    # The same value is still rejected for Telegram, which declares the field.
+    rejected = client.put(
+        "/api/settings/services/telegram", json={"chat_id": "not a chat id"}
+    )
+    assert rejected.status_code == 422
+
+
+def test_test_telegram_service_sends_through_test_connection(db) -> None:
+    ctx = make_ctx(db=db)
+    body = build_client(ctx).post("/api/services/telegram/test").json()
+    assert body == {"ok": True, "detail": "Test message sent to chat 42."}
+    ctx.telegram.test_connection.assert_awaited_once()
+    ctx.telegram.status_probe.assert_not_awaited()
+    assert "Telegram connection test passed" in _activity_actions(ctx)

@@ -73,6 +73,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/shared/components/ui/alert-dialog"
+import { Checkbox } from "@/shared/components/ui/checkbox"
 import {
   ChartContainer,
   ChartTooltipContent,
@@ -107,6 +108,63 @@ describe("Badge asChild", () => {
     )
     const link = screen.getByRole("link", { name: "Tag" })
     expect(link).toHaveAttribute("data-slot", "badge")
+  })
+})
+
+describe("Checkbox indeterminate state", () => {
+  // jsdom applies no Tailwind CSS, so these assert the wiring the stylesheet
+  // relies on: the indicator carries Radix's effective state, and each icon is
+  // shown only for its state through the `indicator` group variant.
+  const CHECK_HIDDEN = "group-data-[state=indeterminate]/indicator:hidden"
+  const MINUS_SHOWN = "group-data-[state=indeterminate]/indicator:block"
+
+  function parts(name: string) {
+    const box = screen.getByRole("checkbox", { name })
+    const indicator = box.querySelector('[data-slot="checkbox-indicator"]')
+    return {
+      box,
+      indicatorState: indicator?.getAttribute("data-state") ?? null,
+      check: box.querySelector('[data-icon="checked"]'),
+      minus: box.querySelector('[data-icon="indeterminate"]'),
+    }
+  }
+
+  it("selects the icon from the indicator's state for a controlled checkbox", () => {
+    const { rerender } = render(
+      <Checkbox aria-label="Partial" checked="indeterminate" />,
+    )
+    let current = parts("Partial")
+    expect(current.box).toHaveAttribute("aria-checked", "mixed")
+    expect(current.indicatorState).toBe("indeterminate")
+    expect(current.check).toHaveClass(CHECK_HIDDEN)
+    expect(current.minus).toHaveClass("hidden", MINUS_SHOWN)
+
+    rerender(<Checkbox aria-label="Partial" checked />)
+    current = parts("Partial")
+    expect(current.box).toHaveAttribute("aria-checked", "true")
+    expect(current.indicatorState).toBe("checked")
+
+    rerender(<Checkbox aria-label="Partial" checked={false} />)
+    current = parts("Partial")
+    expect(current.box).toHaveAttribute("data-state", "unchecked")
+    // The indicator (and both icons) unmount while unchecked.
+    expect(current.indicatorState).toBeNull()
+  })
+
+  it("follows Radix's state for an uncontrolled mixed checkbox", async () => {
+    const user = userEvent.setup()
+    render(<Checkbox aria-label="Mixed" defaultChecked="indeterminate" />)
+    let current = parts("Mixed")
+    expect(current.box).toHaveAttribute("aria-checked", "mixed")
+    expect(current.indicatorState).toBe("indeterminate")
+
+    // Clicking a mixed checkbox checks it; the same icons now show the tick.
+    await user.click(current.box)
+    current = parts("Mixed")
+    expect(current.box).toHaveAttribute("aria-checked", "true")
+    expect(current.indicatorState).toBe("checked")
+    expect(current.check).toHaveClass(CHECK_HIDDEN)
+    expect(current.minus).toHaveClass("hidden")
   })
 })
 

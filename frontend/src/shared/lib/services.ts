@@ -1,6 +1,7 @@
 import type { ServiceName } from "@/shared/lib/api"
 
-type ServiceField = "url" | "apiKey" | "apiKey2" | "apiKey3" | "apiKey4"
+type ServiceField =
+  "url" | "apiKey" | "apiKey2" | "apiKey3" | "apiKey4" | "chatId"
 
 export interface ServiceTab {
   name: ServiceName
@@ -16,6 +17,13 @@ export interface ServiceTab {
    * "API key" (Plex stores its X-Plex-Token in the same slot).
    */
   apiKeyLabel?: string
+  /**
+   * Label of the test button when "Test connection" undersells it (Telegram's
+   * test posts a real message to the chat).
+   */
+  testLabel?: string
+  /** Help text of the test button, when the default does not describe it. */
+  testHelp?: string
 }
 
 /**
@@ -47,6 +55,17 @@ export const SERVICE_TABS: readonly ServiceTab[] = [
     label: "Plex",
     fields: ["url", "apiKey"],
     apiKeyLabel: "X-Plex-Token",
+  },
+  {
+    name: "telegram",
+    label: "Telegram",
+    // The bot token lives in the API-key slot; the chat id is not a secret.
+    fields: ["apiKey", "chatId"],
+    apiKeyLabel: "Bot token",
+    homepage: "https://core.telegram.org/bots",
+    testLabel: "Send test message",
+    testHelp:
+      "Checks the saved bot token, then posts a test message to the chat. Nothing else is changed.",
   },
 ]
 

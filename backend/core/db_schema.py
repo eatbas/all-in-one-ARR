@@ -238,4 +238,24 @@ CREATE TABLE IF NOT EXISTS remindarr_episodes (
 );
 CREATE INDEX IF NOT EXISTS idx_remindarr_episodes_series
     ON remindarr_episodes(series_id);
+
+-- Remindarr Telegram notifications: which tracked series have been baselined
+-- and which unwatched episodes were already announced or are still pending
+-- (core.db_remindarr). Reconciled in one transaction after each refresh while
+-- notifications are on, and cleared whenever they are switched on. There is
+-- deliberately no foreign key to remindarr_episodes, whose rows are replaced on
+-- every refresh: an announced episode must stay announced across refreshes.
+CREATE TABLE IF NOT EXISTS remindarr_notify_series (
+    series_id INTEGER PRIMARY KEY,
+    baselined_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS remindarr_notify_episodes (
+    episode_id INTEGER PRIMARY KEY,
+    series_id INTEGER NOT NULL,
+    state TEXT NOT NULL CHECK(state IN ('announced','pending')),
+    first_seen_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_remindarr_notify_episodes_series
+    ON remindarr_notify_episodes(series_id);
 """

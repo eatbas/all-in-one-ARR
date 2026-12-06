@@ -74,6 +74,8 @@ async def test_build_context_real(tmp_path) -> None:
         # Plex is built from the settings store's (empty) Plex connection.
         assert ctx.plex is not None
         assert ctx.plex.configured is False
+        # Telegram is built from the store's (empty) bot token and chat id.
+        assert ctx.telegram.configured is False
         # The poster cache is wired from the TMDB/OMDb clients.
         assert ctx.poster_cache is not None
         # The AniList client and the anime id map back the anilist source.
@@ -95,6 +97,7 @@ async def test_build_context_real(tmp_path) -> None:
             ctx.sabnzbd,
             ctx.qbittorrent,
             ctx.plex,
+            ctx.telegram,
         ):
             await client.aclose()
         ctx.db.close()
@@ -132,6 +135,7 @@ def test_lifespan_authenticated_placeholder_frontend(
         assert "aio_arr_deletarr_scans_total" in metrics.text
         assert "aio_arr_remindarr_runs_total" in metrics.text
         assert "aio_arr_remindarr_unwatched_episodes" in metrics.text
+        assert "aio_arr_remindarr_notifications_total" in metrics.text
         # Bandwidth router is reachable through the assembled app.
         assert client.get("/api/bandwidth/status").status_code == 200
         # Deletarr router is registered through the assembled app.
@@ -152,6 +156,7 @@ def test_lifespan_authenticated_placeholder_frontend(
     ctx.sabnzbd.aclose.assert_awaited()
     ctx.qbittorrent.aclose.assert_awaited()
     ctx.plex.aclose.assert_awaited()
+    ctx.telegram.aclose.assert_awaited()
 
 
 def test_lifespan_stops_boot_snapshot_before_closing_resources(

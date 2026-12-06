@@ -11,7 +11,13 @@ from fastapi.testclient import TestClient
 from core.bandwidth_api import create_bandwidth_router
 from core.context import AppContext, BandwidthClientControlError
 from core.webhooks import WebhookRegistry
-from tests.conftest import StubService, StubSettingsStore, StubTrakt, _StubSettings
+from tests.conftest import (
+    StubService,
+    StubSettingsStore,
+    StubTelegram,
+    StubTrakt,
+    _StubSettings,
+)
 
 
 @pytest.fixture
@@ -42,6 +48,7 @@ def bandwidth_app(db):
         sabnzbd=sab,
         qbittorrent=qbit,
         plex=StubService(),
+        telegram=StubTelegram(),
         scheduler=AsyncMock(),
         webhooks=WebhookRegistry(),
         settings_store=StubSettingsStore(),

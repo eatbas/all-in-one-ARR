@@ -9,6 +9,11 @@ badge keep showing the last good data, flagged as stale.
 Nothing is ever written to Sonarr or Plex. A disabled module makes no upstream
 call at all: the scheduled job is a silent no-op and a manual run returns
 ``{"status": "disabled"}``.
+
+After a successful refresh the :class:`~modules.remindarr.notifier.RemindarrNotifier`
+sends newly found unwatched episodes to Telegram when notifications are on. A
+Telegram failure never changes the refresh outcome; the notification logic
+itself lives in ``notifier.py`` and ``telegram_message.py``.
 """
 
 from __future__ import annotations
@@ -24,6 +29,7 @@ from core.clients.plex import PlexClientError, PlexEpisode
 from core.clients.servarr import ServarrClientError, series_slug
 from core.coerce import coerce_int, stripped_text
 from core.logging import get_logger
+from core.remindarr_selection import check_merged_remindarr_selection
 from core.timefmt import utcnow_iso
 from modules.remindarr.client import (
     RemindarrClientError,
@@ -40,6 +46,7 @@ from modules.remindarr.matching import (
     order_groups,
     reminder_episode,
     select_series,
+    series_tag_ids,
     unwatched,
 )
 from modules.remindarr.models import (
@@ -48,6 +55,7 @@ from modules.remindarr.models import (
     RunSummary,
     TrackedSeries,
 )
+from modules.remindarr.notifier import RemindarrNotifier
 
 if TYPE_CHECKING:  # pragma: no cover
     from core.context import AppContext, SyncGate
@@ -70,6 +78,10 @@ _UNMATCHED_REASONS = {
 
 class RemindarrTagError(ValueError):
     """Raised when a newly selected tag id is unknown to Sonarr."""
+
+
+class RemindarrPickError(ValueError):
+    """Raised when a newly picked series is unknown or does not carry its tag."""
 
 
 @dataclass(frozen=True)
@@ -221,6 +233,11 @@ class RemindarrService:
 
     def __init__(self, ctx: AppContext) -> None:
         self._ctx = ctx
+        self._notifier = RemindarrNotifier(ctx)
+        # Serialises settings updates against notification processing, so the
+        # notifications-on transition (and its reset) is decided from the state
+        # current at write time and never races a refresh's reconcile and send.
+        self._settings_lock = asyncio.Lock()
 
     @property
     def gate(self) -> SyncGate:
@@ -238,6 +255,11 @@ class RemindarrService:
         url, token = self._ctx.settings_store.service_connection("plex")
         return bool(url and token)
 
+    def telegram_configured(self) -> bool:
+        """Whether a Telegram bot token and chat id are stored (no request)."""
+        fields = self._ctx.settings_store.service_fields("telegram")
+        return bool(fields.get("api_key") and fields.get("chat_id"))
+
     async def status(self) -> dict[str, Any]:
         """Return settings, run state and stored counts; never calls upstream."""
         run_state = self._ctx.db.remindarr_run_state()
@@ -245,6 +267,7 @@ class RemindarrService:
             "settings": self.settings(),
             "running": self.gate.is_running(),
             "plex_configured": self.plex_configured(),
+            "telegram_configured": self.telegram_configured(),
             "last_success_at": run_state["last_success_at"],
             "last_attempt_at": run_state["last_attempt_at"],
             "last_error": run_state["last_error"],
@@ -267,6 +290,27 @@ class RemindarrService:
             and (label := stripped_text(tag.get("label")))
         ]
         return sorted(options, key=lambda option: option["label"].casefold())
+
+    async def series(self) -> list[dict[str, Any]]:
+        """Return Sonarr's series as ``{id, title, tag_ids}`` (live read).
+
+        Sorted case-insensitively by title, then id; entries without a positive
+        id or a title are skipped. The UI lists them under each expanded tag.
+        """
+        client = client_for(self._ctx)
+        try:
+            series = await client.series()
+        finally:
+            await client.aclose()
+        options = [
+            {"id": series_id, "title": title, "tag_ids": sorted(series_tag_ids(item))}
+            for item in series
+            if (series_id := coerce_int(item.get("id"), 0)) > 0
+            and (title := stripped_text(item.get("title")))
+        ]
+        return sorted(
+            options, key=lambda option: (option["title"].casefold(), option["id"])
+        )
 
     async def results(self) -> dict[str, Any]:
         """Return the stored results grouped by series, newest first.
@@ -342,6 +386,12 @@ class RemindarrService:
         )
         counts = self._ctx.db.remindarr_counts()
         self._record_success(previous, previous_unwatched, counts, collected)
+        async with self._settings_lock:
+            await self._notifier.notify(
+                [series for series, _ in groups],
+                [episode for _, episodes in groups for episode in episodes],
+                counts["unwatched"],
+            )
         return RunSummary(
             "success",
             unwatched=counts["unwatched"],
@@ -359,10 +409,14 @@ class RemindarrService:
                 raise RemindarrClientError(compatibility.detail)
             if not self.plex_configured():
                 raise PlexClientError("Plex is not connected")
-            tag_ids = list(settings["tag_ids"])
+            picks = settings["series_picks"]
+            tag_ids = [*settings["tag_ids"], *(pick["tag_id"] for pick in picks)]
             known = {coerce_int(tag.get("id"), 0) for tag in await client.tags()}
             selected = select_series(
-                await client.series(), tag_ids, settings["monitored_only"]
+                await client.series(),
+                settings["tag_ids"],
+                picks,
+                settings["monitored_only"],
             )
             series = await _bounded_gather(
                 [
@@ -483,23 +537,65 @@ class RemindarrService:
     # ---- settings ----
 
     async def update_settings(self, updates: dict[str, Any]) -> dict[str, Any]:
-        """Validate newly added tags against Sonarr, persist and return settings.
+        """Validate newly added selections against Sonarr, persist and return them.
 
-        Only ids not already saved are checked, so a tag Sonarr has since deleted
-        can always be kept or unchecked. Raises :class:`RemindarrTagError` for an
-        unknown new id, or a Servarr error when Sonarr cannot be read.
+        Only tags and ``(tag, series)`` picks not already saved are checked, so
+        a tag or series Sonarr has since deleted (or untagged) can always be
+        kept or removed. Raises :class:`RemindarrTagError` for an unknown new
+        tag id, :class:`RemindarrPickError` for a new pick whose series does not
+        exist or does not carry its tag, or a Servarr error when Sonarr cannot
+        be read. A ``ValueError`` is raised when the merged selection (the
+        update over the saved settings) breaks the selection invariant, so a
+        partial update can never silently discard a saved selection.
+
+        Switching ``notify_telegram`` on clears the notification state before
+        the enabled flag is persisted, so the next refresh baselines every
+        unwatched episode silently, and a failed reset leaves the flag off for
+        a retry. Updates and notification processing are serialised by
+        :attr:`_settings_lock`, so the transition is decided from the state
+        current at write time.
         """
-        tag_ids = updates.get("tag_ids")
-        if tag_ids is not None:
-            saved = set(self.settings()["tag_ids"])
-            added = [tag_id for tag_id in tag_ids if tag_id not in saved]
-            if added:
-                await self._require_known_tags(added)
-        settings = self._ctx.settings_store.update_remindarr_settings(updates)
+        async with self._settings_lock:
+            previous = self.settings()
+            check_merged_remindarr_selection(previous, updates)
+            saved_tags = set(previous["tag_ids"]) | {
+                pick["tag_id"] for pick in previous["series_picks"]
+            }
+            new_tags = [
+                *(updates.get("tag_ids") or []),
+                *(pick["tag_id"] for pick in updates.get("series_picks") or []),
+            ]
+            added_tags = list(dict.fromkeys(t for t in new_tags if t not in saved_tags))
+            if added_tags:
+                await self._require_known_tags(added_tags)
+            added_pairs = _added_pairs(
+                previous["series_picks"], updates.get("series_picks")
+            )
+            if added_pairs:
+                await self._require_known_picks(added_pairs)
+            switching_on = updates.get("notify_telegram") is True
+            if switching_on and not previous["notify_telegram"]:
+                self._ctx.db.remindarr_notify_reset()
+            settings = self._ctx.settings_store.update_remindarr_settings(updates)
         self._ctx.db.add_activity(
             "Remindarr settings saved", "Remindarr settings updated"
         )
         return settings
+
+    async def _require_known_picks(self, pairs: list[tuple[int, int]]) -> None:
+        """Raise :class:`RemindarrPickError` unless each series carries its tag."""
+        tags_by_series = {
+            option["id"]: set(option["tag_ids"]) for option in await self.series()
+        }
+        invalid = [
+            f"series {series_id} under tag {tag_id}"
+            for tag_id, series_id in pairs
+            if tag_id not in tags_by_series.get(series_id, set())
+        ]
+        if invalid:
+            raise RemindarrPickError(
+                "Picked series not found in Sonarr with that tag: " + ", ".join(invalid)
+            )
 
     async def _require_known_tags(self, tag_ids: list[int]) -> None:
         """Raise :class:`RemindarrTagError` if Sonarr does not know every id."""
@@ -511,3 +607,14 @@ class RemindarrService:
                 f"Unknown Sonarr tag {noun}: "
                 + ", ".join(str(item) for item in unknown)
             )
+
+
+def _added_pairs(
+    saved: list[dict[str, Any]], updated: list[dict[str, Any]] | None
+) -> list[tuple[int, int]]:
+    """Return the ``(tag_id, series_id)`` picks in ``updated`` not in ``saved``."""
+    if updated is None:
+        return []
+    known = {(pick["tag_id"], sid) for pick in saved for sid in pick["series_ids"]}
+    pairs = [(pick["tag_id"], sid) for pick in updated for sid in pick["series_ids"]]
+    return list(dict.fromkeys(pair for pair in pairs if pair not in known))

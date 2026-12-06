@@ -19,6 +19,7 @@ from core.clients.plex import PlexClient
 from core.clients.qbittorrent import QbittorrentClient
 from core.clients.sabnzbd import SabnzbdClient
 from core.clients.seer import SeerClient
+from core.clients.telegram import TelegramClient
 from core.clients.tmdb import TmdbClient
 from core.clients.trakt import TraktClient
 from core.config import Settings
@@ -107,6 +108,8 @@ class AppContext:
     sabnzbd: SabnzbdClient
     qbittorrent: QbittorrentClient
     plex: PlexClient
+    # Remindarr's notification bot; owned here like every other client.
+    telegram: TelegramClient
     scheduler: SchedulerService
     webhooks: WebhookRegistry
     settings_store: SettingsStore
@@ -209,6 +212,7 @@ class AppContext:
     remindarr_status: Callable[[], Awaitable[dict]] | None = field(default=None)
     remindarr_results: Callable[[], Awaitable[dict]] | None = field(default=None)
     remindarr_tags: Callable[[], Awaitable[list[dict]]] | None = field(default=None)
+    remindarr_series: Callable[[], Awaitable[list[dict]]] | None = field(default=None)
     remindarr_run_now: Callable[[], Awaitable[dict]] | None = field(default=None)
     remindarr_update_settings: Callable[[dict], Awaitable[dict]] | None = field(
         default=None

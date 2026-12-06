@@ -16,6 +16,7 @@ from fastapi import APIRouter
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
+from core.clients.telegram import is_valid_chat_id
 from core.logging import get_logger
 from core.service_registry import BY_NAME, SERVICE_NAMES
 from core.settings_normalisers import normalise_service_url
@@ -29,12 +30,14 @@ class UpdateServiceRequest(BaseModel):
     # ``None`` leaves a field unchanged (so the UI can save one field without
     # re-entering the others). Fields not declared by a service are ignored.
     # The ``api_key_2..4`` slots exist only for OMDb's rotation keys; Plex keeps
-    # its X-Plex-Token in ``api_key``.
+    # its X-Plex-Token in ``api_key``. ``chat_id`` exists only for Telegram,
+    # which keeps its bot token in ``api_key``.
     url: str | None = None
     api_key: str | None = None
     api_key_2: str | None = None
     api_key_3: str | None = None
     api_key_4: str | None = None
+    chat_id: str | None = None
 
 
 class ServiceTestResponse(BaseModel):
@@ -53,6 +56,7 @@ def _client_for(ctx: AppContext, name: str):
         "sabnzbd": ctx.sabnzbd,
         "qbittorrent": ctx.qbittorrent,
         "plex": ctx.plex,
+        "telegram": ctx.telegram,
     }[name]
 
 
@@ -77,6 +81,13 @@ def _apply_credentials(ctx: AppContext, name: str) -> None:
 def _services_response(ctx: AppContext) -> dict[str, dict[str, Any]]:
     """Build the masked services response (descriptor-trimmed per service)."""
     return ctx.settings_store.masked_services()
+
+
+def _invalid_chat_id(chat_id: str | None) -> bool:
+    """Whether a non-blank ``chat_id`` is neither numeric nor an @username."""
+    if chat_id is None or not chat_id.strip():
+        return False
+    return not is_valid_chat_id(chat_id.strip())
 
 
 def _unknown_service(name: str) -> JSONResponse:
@@ -112,6 +123,17 @@ def create_services_router(ctx: AppContext) -> APIRouter:
                     status_code=422,
                     content={"detail": "URL must start with http:// or https://"},
                 )
+        # Only services declaring ``chat_id`` validate it; any other service
+        # ignores the field, like every other field it does not declare.
+        if "chat_id" in desc.fields and _invalid_chat_id(body.chat_id):
+            return JSONResponse(
+                status_code=422,
+                content={
+                    "detail": (
+                        "Chat id must be a numeric chat id or an @channel username"
+                    )
+                },
+            )
         ctx.settings_store.update_service_fields(
             name,
             url=url,
@@ -119,6 +141,7 @@ def create_services_router(ctx: AppContext) -> APIRouter:
             api_key_2=body.api_key_2,
             api_key_3=body.api_key_3,
             api_key_4=body.api_key_4,
+            chat_id=body.chat_id,
         )
         _apply_credentials(ctx, name)
         changed = any(

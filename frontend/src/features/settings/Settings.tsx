@@ -29,10 +29,7 @@ import {
   TabsList,
   TabsTrigger,
 } from "@/shared/components/ui/tabs"
-import {
-  ConnectionBadge,
-  type ConnectionState,
-} from "@/shared/components/connection-badge"
+import { ConnectionBadge } from "@/shared/components/connection-badge"
 import { SettingsHelp } from "@/shared/components/settings-help"
 import {
   ActionWithHelp,
@@ -40,13 +37,10 @@ import {
   Field,
 } from "@/features/settings/components/settings-form"
 import { useAutosave } from "@/features/settings/hooks/use-autosave"
+import { ServiceConnectionCard } from "@/features/settings/components/service-connection-card"
 import { useTheme } from "@/shared/components/theme-context"
 import { cn } from "@/shared/lib/utils"
-import {
-  SERVICE_TABS,
-  VALID_TAB_VALUES,
-  type ServiceTab,
-} from "@/shared/lib/services"
+import { SERVICE_TABS, VALID_TAB_VALUES } from "@/shared/lib/services"
 import { SETTINGS_TAB_STORAGE_KEY } from "@/features/settings/settings-tab"
 import { THEME_OPTIONS } from "@/shared/lib/theme-options"
 import { formatBytes } from "@/shared/lib/format"
@@ -57,26 +51,17 @@ import {
   useClearPosters,
   useDatabaseStats,
   useGeneralSettings,
-  useServiceSettings,
-  useServiceStatuses,
   useStartTraktAuth,
-  useTestService,
   useTestTrakt,
   useTraktAuthStatus,
   useTraktSettings,
   useUpdateAnimeIdsRefresh,
-  useUpdateOmdbBudget,
   useUpdateRatingTtl,
-  useUpdateServiceSettings,
   useUpdateStatusInterval,
   useUpdateTraktSettings,
   useUpdateTrendingInterval,
 } from "@/shared/lib/queries"
-import { isLikelyInternalUrl, normaliseServiceUrl } from "@/shared/lib/api"
-import type {
-  UpdateServicePayload,
-  UpdateTraktSettings,
-} from "@/shared/lib/api"
+import type { UpdateTraktSettings } from "@/shared/lib/api"
 import { useQueryClient } from "@tanstack/react-query"
 
 /** Edit the Trakt credentials, authorise the app, and test the connection. */
@@ -272,305 +257,6 @@ function CredentialsCard() {
         )}
       </CardContent>
     </Card>
-  )
-}
-
-/** UI metadata for the API-key slots a service tab can declare. */
-const API_KEY_FIELDS = [
-  {
-    field: "apiKey",
-    payload: "api_key",
-    setFlag: "api_key_set",
-    label: "API key",
-  },
-  {
-    field: "apiKey2",
-    payload: "api_key_2",
-    setFlag: "api_key_2_set",
-    label: "API key 2 (optional)",
-  },
-  {
-    field: "apiKey3",
-    payload: "api_key_3",
-    setFlag: "api_key_3_set",
-    label: "API key 3 (optional)",
-  },
-  {
-    field: "apiKey4",
-    payload: "api_key_4",
-    setFlag: "api_key_4_set",
-    label: "API key 4 (optional)",
-  },
-] as const
-
-type ApiKeyFieldMeta = (typeof API_KEY_FIELDS)[number]
-
-/**
- * Edit a service connection (URL / API key) and test it. `apiKeyLabel` renames
- * the primary key field and its saved-state help (Plex: "X-Plex-Token").
- */
-function ServiceConnectionCard({
-  name,
-  label,
-  fields,
-  apiKeyLabel,
-}: ServiceTab) {
-  const { data: services } = useServiceSettings()
-  const { data: statuses } = useServiceStatuses()
-  const {
-    mutate: updateServiceSettings,
-    isPending: isUpdatingServiceSettings,
-  } = useUpdateServiceSettings()
-  const test = useTestService()
-  const current = services?.[name]
-  const [urlEdit, setUrlEdit] = useState<string | null>(null)
-  const [keyEdits, setKeyEdits] = useState<Record<string, string>>({})
-  const [serviceDraftRevision, setServiceDraftRevision] = useState(0)
-
-  // Every managed service carries an API key; only some also carry a URL, and
-  // OMDb additionally declares up to three optional rotation-key slots.
-  const hasUrl = fields.includes("url")
-  const keyFields = API_KEY_FIELDS.filter((key) => fields.includes(key.field))
-  const savedUrl = current?.url ?? ""
-  const url = urlEdit ?? savedUrl
-
-  const serviceBody = useMemo<UpdateServicePayload | null>(() => {
-    const body: UpdateServicePayload = {}
-    if (hasUrl && url.trim() !== savedUrl.trim()) {
-      try {
-        body.url = normaliseServiceUrl(url)
-      } catch {
-        // Invalid URLs are left as-is so the server can reject them and the UI
-        // can surface the error; do not silently swallow the user's input.
-        body.url = url
-      }
-    }
-    for (const key of keyFields) {
-      const draft = keyEdits[key.payload]
-      if (draft) {
-        body[key.payload] = draft
-      }
-    }
-    return Object.keys(body).length > 0 ? body : null
-  }, [hasUrl, url, keyEdits, keyFields, savedUrl])
-
-  const urlLooksInternal = hasUrl && isLikelyInternalUrl(url)
-
-  const clearServiceEdit = useCallback(() => {
-    setKeyEdits({})
-    setUrlEdit(null)
-  }, [])
-
-  const editUrl = useCallback((value: string) => {
-    setUrlEdit(value)
-    setServiceDraftRevision((revision) => revision + 1)
-  }, [])
-
-  const editKey = useCallback((payload: string, value: string) => {
-    setKeyEdits((edits) => ({ ...edits, [payload]: value }))
-    setServiceDraftRevision((revision) => revision + 1)
-  }, [])
-
-  const saveService = useCallback(
-    (body: UpdateServicePayload, options?: { onSuccess?: () => void }) =>
-      updateServiceSettings({ name, body }, options),
-    [name, updateServiceSettings],
-  )
-
-  useAutosave({
-    body: serviceBody,
-    draftRevision: serviceDraftRevision,
-    mutate: saveService,
-    isPending: isUpdatingServiceSettings,
-    onSuccess: clearServiceEdit,
-  })
-
-  // The badge reflects both whether the API key is set and the live status
-  // snapshot from the background checker.
-  const configured = current?.api_key_set ?? false
-  const snapshot = statuses?.services?.[name]
-  const connectionState: ConnectionState = !configured
-    ? "not-set"
-    : snapshot === undefined
-      ? "checking"
-      : snapshot.ok
-        ? "connected"
-        : "offline"
-
-  const urlHint = isUpdatingServiceSettings
-    ? "Saving…"
-    : savedUrl
-      ? "Saved"
-      : "Not set"
-  function keyHint(key: ApiKeyFieldMeta): string {
-    if (keyEdits[key.payload]) return "Unsaved"
-    return current?.[key.setFlag] ? "Saved" : "Not set"
-  }
-
-  function keyLabel(key: ApiKeyFieldMeta): string {
-    return key.payload === "api_key" && apiKeyLabel ? apiKeyLabel : key.label
-  }
-
-  function keyHelpText(key: ApiKeyFieldMeta): string {
-    if (key.payload !== "api_key") {
-      return "Optional rotation key: lookups switch to it when the previous key hits its daily request limit."
-    }
-    return apiKeyLabel
-      ? `${apiKeyLabel} saved server-side. Existing tokens are never returned to the browser.`
-      : "API key saved server-side. Existing keys are never returned to the browser."
-  }
-
-  function clearSavedKey(key: ApiKeyFieldMeta) {
-    // Extras are cleared by saving an explicit empty value (the regular
-    // convention is "blank keeps current", so blanking alone cannot clear).
-    saveService({ [key.payload]: "" })
-  }
-
-  return (
-    <Card>
-      <CardHeader className="flex flex-row items-center justify-between gap-4 space-y-0">
-        <div>
-          <CardTitle>{label}</CardTitle>
-          <CardDescription>Connection settings for {label}.</CardDescription>
-        </div>
-        <ConnectionBadge state={connectionState} detail={snapshot?.detail} />
-      </CardHeader>
-      <CardContent className="flex flex-col gap-4">
-        {hasUrl ? (
-          <Field
-            label="URL"
-            hint={urlHint}
-            helpText="Base URL for this service, including protocol and port when required."
-          >
-            <Input
-              value={url}
-              onChange={(event) => editUrl(event.target.value)}
-              placeholder="http://host:port"
-            />
-            {urlLooksInternal ? (
-              <p className="text-xs text-amber-600 dark:text-amber-400">
-                This hostname may not be reachable from your browser. Use the
-                external IP or hostname if you want dashboard and trending links
-                to work.
-              </p>
-            ) : null}
-          </Field>
-        ) : null}
-        {keyFields.map((key) => (
-          <Field
-            key={key.payload}
-            label={keyLabel(key)}
-            hint={keyHint(key)}
-            helpText={keyHelpText(key)}
-          >
-            <Input
-              type="password"
-              value={keyEdits[key.payload] ?? ""}
-              onChange={(event) => editKey(key.payload, event.target.value)}
-              placeholder="Leave blank to keep current"
-              aria-label={keyLabel(key)}
-            />
-            {key.payload !== "api_key" && current?.[key.setFlag] ? (
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                className="self-start text-muted-foreground"
-                onClick={() => clearSavedKey(key)}
-              >
-                Remove this key
-              </Button>
-            ) : null}
-          </Field>
-        ))}
-        <div className="flex flex-wrap gap-3">
-          <ActionWithHelp
-            label="Test connection"
-            helpText="Checks the saved credentials or token without changing settings."
-          >
-            <Button
-              variant="outline"
-              onClick={() => test.mutate(name)}
-              disabled={test.isPending}
-            >
-              Test connection
-            </Button>
-          </ActionWithHelp>
-        </div>
-        {test.data ? (
-          <p
-            className={cn(
-              "text-sm",
-              test.data.ok
-                ? "text-emerald-600 dark:text-emerald-400"
-                : "text-destructive",
-            )}
-          >
-            {test.data.detail}
-          </p>
-        ) : null}
-        {name === "omdb" ? (
-          <OmdbBudgetSection
-            configuredKeys={
-              keyFields.filter((key) => Boolean(current?.[key.setFlag])).length
-            }
-          />
-        ) : null}
-      </CardContent>
-    </Card>
-  )
-}
-
-/**
- * Editable per-key daily OMDb budget, shown beneath the Test connection block
- * on the OMDb tab. The value commits on blur, clamped to OMDb's free-tier
- * bounds; the summary line shows the effective daily total across the
- * configured keys.
- */
-function OmdbBudgetSection({ configuredKeys }: { configuredKeys: number }) {
-  const { data: general } = useGeneralSettings()
-  const updateBudget = useUpdateOmdbBudget()
-  const saved = general?.omdb_daily_budget_per_key ?? 800
-  const [draft, setDraft] = useState<string | null>(null)
-
-  function commit() {
-    if (draft === null) return
-    const trimmed = draft.trim()
-    setDraft(null)
-    // An emptied or unparseable input reverts to the saved value rather than
-    // committing an accidental clamp-to-minimum.
-    if (!trimmed) return
-    // A number input only ever yields a valid float string or "" (handled
-    // above), and the clamp folds even scientific-notation overflow back to
-    // the bounds, so no separate finiteness guard is needed.
-    const clamped = Math.max(100, Math.min(Math.round(Number(trimmed)), 1000))
-    if (clamped !== saved) {
-      updateBudget.mutate(clamped)
-    }
-  }
-
-  return (
-    <Field
-      label="Daily request budget per key"
-      hint={updateBudget.isPending ? "Saving…" : "Saved"}
-      helpText="OMDb's free tier allows 1,000 requests per key per day; the default of 800 leaves headroom for poster lookups. The rating backfill spends at most this many requests per key per day."
-    >
-      <Input
-        type="number"
-        min={100}
-        max={1000}
-        step={50}
-        value={draft ?? String(saved)}
-        onChange={(event) => setDraft(event.target.value)}
-        onBlur={commit}
-        aria-label="Daily request budget per key"
-      />
-      <p className="text-xs text-muted-foreground">
-        {configuredKeys > 0
-          ? `${saved} × ${configuredKeys} key${configuredKeys === 1 ? "" : "s"} = ${saved * configuredKeys} rating lookups/day`
-          : "No API key configured — the rating backfill is skipped."}
-      </p>
-    </Field>
   )
 }
 
@@ -894,7 +580,8 @@ function AppSchedulerCard() {
 /**
  * Settings page: a header (title and one-line description) above a tab per area —
  * General, Database, Trakt, then one per managed service (Seer, Sonarr, Radarr,
- * TMDB, OMDb, SABnzbd, qBittorrent, Plex), driven by {@link SERVICE_TABS}. The header
+ * TMDB, OMDb, SABnzbd, qBittorrent, Plex, Telegram), driven by
+ * {@link SERVICE_TABS}. The header
  * mirrors the other top-level pages so the layout stays consistent.
  */
 export function Settings() {
@@ -952,6 +639,8 @@ export function Settings() {
               label={tab.label}
               fields={tab.fields}
               apiKeyLabel={tab.apiKeyLabel}
+              testLabel={tab.testLabel}
+              testHelp={tab.testHelp}
             />
           </TabsContent>
         ))}

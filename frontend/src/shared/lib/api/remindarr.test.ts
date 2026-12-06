@@ -2,9 +2,11 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 
 import {
   getRemindarrResults,
+  getRemindarrSeries,
   getRemindarrSettings,
   getRemindarrStatus,
   getRemindarrTags,
+  REMINDARR_MAX_SERIES_PICKS,
   REMINDARR_MAX_TAGS,
   runRemindarr,
   updateRemindarrSettings,
@@ -30,10 +32,15 @@ describe("Remindarr API", () => {
     expect(REMINDARR_MAX_TAGS).toBe(50)
   })
 
+  it("mirrors the backend's picked-series limit", () => {
+    expect(REMINDARR_MAX_SERIES_PICKS).toBe(500)
+  })
+
   it.each([
     ["status", getRemindarrStatus, "/api/remindarr/status"],
     ["settings", getRemindarrSettings, "/api/remindarr/settings"],
     ["tags", getRemindarrTags, "/api/remindarr/tags"],
+    ["series", getRemindarrSeries, "/api/remindarr/series"],
     ["results", getRemindarrResults, "/api/remindarr/results"],
   ])("GETs the %s", async (_name, call, url) => {
     const fetchSpy = mockFetch({ ok: true })

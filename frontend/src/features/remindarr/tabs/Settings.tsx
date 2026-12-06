@@ -21,15 +21,17 @@ import { Switch } from "@/shared/components/ui/switch"
 import { TagChecklist } from "@/features/remindarr/components/tag-checklist"
 import { intervalLabel, REMINDARR_INTERVALS } from "@/features/remindarr/labels"
 import type {
+  RemindarrSeriesPick,
   RemindarrSettings,
   RemindarrSettingsUpdate,
 } from "@/shared/lib/api"
 import {
   useRemindarrSettings,
+  useRemindarrStatus,
   useUpdateRemindarrSettings,
 } from "@/shared/lib/queries"
 
-type ToggleKey = "enabled" | "monitored_only"
+type ToggleKey = "enabled" | "monitored_only" | "notify_telegram"
 
 const TOGGLE_FIELDS: Readonly<
   Record<ToggleKey, { label: string; help: string }>
@@ -42,13 +44,19 @@ const TOGGLE_FIELDS: Readonly<
     label: "Monitored series and episodes only",
     help: "Skip unmonitored series and episodes, so episodes you stopped tracking in Sonarr never appear as reminders.",
   },
+  notify_telegram: {
+    label: "Send Telegram notifications",
+    help: "Sends one Telegram message after each refresh that finds newly downloaded episodes you have not watched. Episodes already waiting when you switch this on are not sent. Set up the bot in Settings → Telegram.",
+  },
 }
 
 interface Drafts {
   enabled: boolean
   monitored_only: boolean
+  notify_telegram: boolean
   interval_minutes: number
   tag_ids: number[]
+  series_picks: RemindarrSeriesPick[]
 }
 
 /** Whether two id selections hold the same values, ignoring order. */
@@ -61,7 +69,27 @@ function sameSelection(left: number[], right: number[]): boolean {
   )
 }
 
-/** Return only the fields that differ from the saved settings. */
+/** Whether two pick lists hold the same tags and series, ignoring order. */
+function samePicks(
+  left: RemindarrSeriesPick[],
+  right: RemindarrSeriesPick[],
+): boolean {
+  const byTag = new Map(right.map((pick) => [pick.tag_id, pick.series_ids]))
+  return (
+    left.length === right.length &&
+    left.every((pick) => {
+      const other = byTag.get(pick.tag_id)
+      return other !== undefined && sameSelection(pick.series_ids, other)
+    })
+  )
+}
+
+/**
+ * Return only the fields that differ from the saved settings. `tag_ids` and
+ * `series_picks` are sent together whenever either changed, so the backend's
+ * check that no tag is both fully and partly selected always sees a
+ * consistent pair.
+ */
 function buildUpdate(
   drafts: Drafts,
   settings: RemindarrSettings,
@@ -71,11 +99,18 @@ function buildUpdate(
   if (drafts.monitored_only !== settings.monitored_only) {
     update.monitored_only = drafts.monitored_only
   }
+  if (drafts.notify_telegram !== settings.notify_telegram) {
+    update.notify_telegram = drafts.notify_telegram
+  }
   if (drafts.interval_minutes !== settings.interval_minutes) {
     update.interval_minutes = drafts.interval_minutes
   }
-  if (!sameSelection(drafts.tag_ids, settings.tag_ids)) {
+  if (
+    !sameSelection(drafts.tag_ids, settings.tag_ids) ||
+    !samePicks(drafts.series_picks, settings.series_picks)
+  ) {
     update.tag_ids = drafts.tag_ids
+    update.series_picks = drafts.series_picks
   }
   return update
 }
@@ -92,9 +127,17 @@ interface ToggleRowProps {
   checked: boolean
   onChange: (checked: boolean) => void
   disabled: boolean
+  /** An amber note under the help text (e.g. a missing prerequisite). */
+  warning?: string
 }
 
-function ToggleRow({ field, checked, onChange, disabled }: ToggleRowProps) {
+function ToggleRow({
+  field,
+  checked,
+  onChange,
+  disabled,
+  warning,
+}: ToggleRowProps) {
   const { label, help } = TOGGLE_FIELDS[field]
   const id = `remindarr-${field}`
   return (
@@ -104,6 +147,11 @@ function ToggleRow({ field, checked, onChange, disabled }: ToggleRowProps) {
           {label}
         </label>
         <p className="text-xs text-muted-foreground">{help}</p>
+        {warning && (
+          <p className="text-xs text-amber-600 dark:text-amber-400">
+            {warning}
+          </p>
+        )}
       </div>
       <Switch
         id={id}
@@ -127,9 +175,13 @@ function SettingsForm({ settings, onSave, isPending }: SettingsFormProps) {
   const [drafts, setDrafts] = useState<Drafts>({
     enabled: settings.enabled,
     monitored_only: settings.monitored_only,
+    notify_telegram: settings.notify_telegram,
     interval_minutes: settings.interval_minutes,
     tag_ids: settings.tag_ids,
+    series_picks: settings.series_picks,
   })
+  // Only an answered status hides or shows the hint, never a loading one.
+  const telegramConfigured = useRemindarrStatus().data?.telegram_configured
   const update = buildUpdate(drafts, settings)
   const canSave = Object.keys(update).length > 0
 
@@ -186,8 +238,15 @@ function SettingsForm({ settings, onSave, isPending }: SettingsFormProps) {
           </Select>
         </div>
         <TagChecklist
-          selected={drafts.tag_ids}
-          onChange={(tagIds) => setDraft("tag_ids", tagIds)}
+          tagIds={drafts.tag_ids}
+          picks={drafts.series_picks}
+          onChange={(next) =>
+            setDrafts((current) => ({
+              ...current,
+              tag_ids: next.tagIds,
+              series_picks: next.picks,
+            }))
+          }
           disabled={isPending}
         />
         <ToggleRow
@@ -195,6 +254,17 @@ function SettingsForm({ settings, onSave, isPending }: SettingsFormProps) {
           checked={drafts.monitored_only}
           onChange={(checked) => setDraft("monitored_only", checked)}
           disabled={isPending}
+        />
+        <ToggleRow
+          field="notify_telegram"
+          checked={drafts.notify_telegram}
+          onChange={(checked) => setDraft("notify_telegram", checked)}
+          disabled={isPending}
+          warning={
+            telegramConfigured === false
+              ? "Telegram is not set up yet."
+              : undefined
+          }
         />
         <div className="flex justify-end">
           <Button

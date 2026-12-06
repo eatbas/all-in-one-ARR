@@ -33,6 +33,7 @@ from core.clients.plex import PlexClient
 from core.clients.qbittorrent import QbittorrentClient
 from core.clients.sabnzbd import SabnzbdClient
 from core.clients.seer import SeerClient
+from core.clients.telegram import TelegramClient
 from core.clients.tmdb import TmdbClient
 from core.clients.trakt import TraktClient
 from core.config import Settings
@@ -125,6 +126,10 @@ def build_context(settings: Settings) -> AppContext:
     )
     plex_fields = settings_store.service_fields("plex")
     plex = PlexClient(base_url=plex_fields["url"], api_key=plex_fields["api_key"])
+    telegram_fields = settings_store.service_fields("telegram")
+    telegram = TelegramClient(
+        api_key=telegram_fields["api_key"], chat_id=telegram_fields["chat_id"]
+    )
 
     ctx = AppContext(
         settings=settings,
@@ -139,6 +144,7 @@ def build_context(settings: Settings) -> AppContext:
         sabnzbd=sabnzbd,
         qbittorrent=qbittorrent,
         plex=plex,
+        telegram=telegram,
         scheduler=SchedulerService(),
         webhooks=WebhookRegistry(),
         settings_store=settings_store,
@@ -315,6 +321,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         await ctx.sabnzbd.aclose()
         await ctx.qbittorrent.aclose()
         await ctx.plex.aclose()
+        await ctx.telegram.aclose()
         ctx.db.close()
 
 

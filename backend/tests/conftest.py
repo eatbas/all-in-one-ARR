@@ -599,6 +599,33 @@ class StubService:
         self.aclose = AsyncMock()
 
 
+class StubTelegram:
+    """Stand-in for :class:`core.clients.telegram.TelegramClient`.
+
+    Records every message passed to ``send_message`` in ``sent``; set
+    ``fail_with`` to a :class:`TelegramClientError` to make sends fail.
+    ``status_probe`` never sends, mirroring the real client.
+    """
+
+    def __init__(self, *, configured: bool = True) -> None:
+        self.configured = configured
+        self.sent: list[str] = []
+        self.fail_with: Exception | None = None
+        self.update_credentials = MagicMock()
+        self.status_probe = AsyncMock(
+            return_value={"ok": True, "detail": "Connected to Telegram bot @bot"}
+        )
+        self.test_connection = AsyncMock(
+            return_value={"ok": True, "detail": "Test message sent to chat 42."}
+        )
+        self.aclose = AsyncMock()
+
+    async def send_message(self, text: str) -> None:
+        if self.fail_with is not None:
+            raise self.fail_with
+        self.sent.append(text)
+
+
 class StubAnimeIds:
     """Pass-through stand-in for :class:`core.anime_ids.AnimeIdMap`.
 
@@ -630,6 +657,7 @@ def make_ctx(
     sabnzbd: Any | None = None,
     qbittorrent: Any | None = None,
     plex: Any | None = None,
+    telegram: Any | None = None,
     settings: Any | None = None,
     settings_store: Any | None = None,
 ) -> AppContext:
@@ -648,6 +676,7 @@ def make_ctx(
         sabnzbd=sabnzbd or StubService(),
         qbittorrent=qbittorrent or StubService(),
         plex=plex or StubService(),
+        telegram=telegram or StubTelegram(),
         scheduler=scheduler,
         webhooks=WebhookRegistry(),
         settings_store=settings_store or StubSettingsStore(),

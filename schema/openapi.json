@@ -4254,6 +4254,59 @@
         "title": "RemindarrSeriesGroup",
         "type": "object"
       },
+      "RemindarrSeriesOption": {
+        "description": "A Sonarr series offered under an expanded tag, with all of its tag ids.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "tag_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Tag Ids",
+            "type": "array"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "tag_ids"
+        ],
+        "title": "RemindarrSeriesOption",
+        "type": "object"
+      },
+      "RemindarrSeriesPick": {
+        "description": "A partly selected tag: only these series of the tag are tracked.\n\nA picked series is tracked only while it still carries ``tag_id``.",
+        "properties": {
+          "series_ids": {
+            "items": {
+              "minimum": 1.0,
+              "type": "integer"
+            },
+            "maxItems": 500,
+            "minItems": 1,
+            "title": "Series Ids",
+            "type": "array"
+          },
+          "tag_id": {
+            "minimum": 1.0,
+            "title": "Tag Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "tag_id",
+          "series_ids"
+        ],
+        "title": "RemindarrSeriesPick",
+        "type": "object"
+      },
       "RemindarrSettings": {
         "properties": {
           "enabled": {
@@ -4268,6 +4321,17 @@
             "title": "Monitored Only",
             "type": "boolean"
           },
+          "notify_telegram": {
+            "title": "Notify Telegram",
+            "type": "boolean"
+          },
+          "series_picks": {
+            "items": {
+              "$ref": "#/components/schemas/RemindarrSeriesPick"
+            },
+            "title": "Series Picks",
+            "type": "array"
+          },
           "tag_ids": {
             "items": {
               "type": "integer"
@@ -4280,13 +4344,15 @@
           "enabled",
           "interval_minutes",
           "tag_ids",
-          "monitored_only"
+          "series_picks",
+          "monitored_only",
+          "notify_telegram"
         ],
         "title": "RemindarrSettings",
         "type": "object"
       },
       "RemindarrSettingsUpdate": {
-        "description": "Partial settings update; bounds are the normaliser's, exposed in OpenAPI.",
+        "description": "Partial settings update; bounds are the normaliser's, exposed in OpenAPI.\n\nThe model validator rejects selections the normaliser would otherwise\nsilently repair: a tag both fully and partly selected, a tag picked twice,\nmore than :data:`REMINDARR_TAG_IDS_MAX` distinct tags or more than\n:data:`REMINDARR_SERIES_PICKS_MAX` picked series in total.",
         "properties": {
           "enabled": {
             "anyOf": [
@@ -4322,6 +4388,32 @@
               }
             ],
             "title": "Monitored Only"
+          },
+          "notify_telegram": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notify Telegram"
+          },
+          "series_picks": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/RemindarrSeriesPick"
+                },
+                "maxItems": 50,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Series Picks"
           },
           "tag_ids": {
             "anyOf": [
@@ -4402,12 +4494,17 @@
           "stale": {
             "title": "Stale",
             "type": "boolean"
+          },
+          "telegram_configured": {
+            "title": "Telegram Configured",
+            "type": "boolean"
           }
         },
         "required": [
           "settings",
           "running",
           "plex_configured",
+          "telegram_configured",
           "last_success_at",
           "last_attempt_at",
           "last_error",
@@ -5215,6 +5312,17 @@
               }
             ],
             "title": "Api Key 4"
+          },
+          "chat_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chat Id"
           },
           "url": {
             "anyOf": [
@@ -6714,6 +6822,32 @@
           }
         },
         "summary": "Post Run",
+        "tags": [
+          "remindarr"
+        ]
+      }
+    },
+    "/api/remindarr/series": {
+      "get": {
+        "description": "List every Sonarr series with its tag ids (one live Sonarr read).\n\n503 while Remindarr is not wired; 502 when Sonarr cannot be read.",
+        "operationId": "get_series_api_remindarr_series_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/RemindarrSeriesOption"
+                  },
+                  "title": "Response Get Series Api Remindarr Series Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Series",
         "tags": [
           "remindarr"
         ]

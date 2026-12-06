@@ -20,6 +20,7 @@ vi.mock("sonner", () => ({
 }))
 
 import * as api from "@/shared/lib/api"
+import { ApiError } from "@/shared/lib/api/client"
 import { toast } from "sonner"
 
 import {
@@ -64,6 +65,7 @@ beforeEach(() => {
     sabnzbd: { url: "", api_key_set: false },
     qbittorrent: { url: "", api_key_set: false },
     plex: { url: "", api_key_set: false },
+    telegram: { api_key_set: false, chat_id: "" },
   })
   vi.mocked(api.getServiceStatuses).mockResolvedValue({
     interval_seconds: 60,
@@ -248,6 +250,7 @@ describe("service connection hooks", () => {
       sabnzbd: { url: "", api_key_set: false },
       qbittorrent: { url: "", api_key_set: false },
       plex: { url: "", api_key_set: false },
+      telegram: { api_key_set: false, chat_id: "" },
     })
     const { queryClient, wrapper } = setup()
     const invalidate = vi.spyOn(queryClient, "invalidateQueries")
@@ -275,6 +278,30 @@ describe("service connection hooks", () => {
     await waitFor(() => expect(result.current.isError).toBe(true))
     expect(toast.error).toHaveBeenCalledWith("Could not save connection", {
       description: "bad",
+    })
+  })
+
+  it("useUpdateServiceSettings toasts the reason a Telegram chat id was rejected", async () => {
+    const reason = "Chat id must be a numeric chat id or an @channel username"
+    vi.mocked(api.updateServiceSettings).mockRejectedValue(
+      new ApiError(422, reason, reason),
+    )
+    const { wrapper } = setup()
+    const { result } = renderHook(() => useUpdateServiceSettings(), { wrapper })
+
+    act(() =>
+      result.current.mutate({
+        name: "telegram",
+        body: { chat_id: "not a chat" },
+      }),
+    )
+
+    await waitFor(() => expect(result.current.isError).toBe(true))
+    expect(api.updateServiceSettings).toHaveBeenCalledWith("telegram", {
+      chat_id: "not a chat",
+    })
+    expect(toast.error).toHaveBeenCalledWith("Could not save connection", {
+      description: reason,
     })
   })
 

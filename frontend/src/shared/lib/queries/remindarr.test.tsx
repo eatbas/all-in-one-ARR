@@ -5,6 +5,7 @@ vi.mock("@/shared/lib/api", () => ({
   getRemindarrStatus: vi.fn(),
   getRemindarrSettings: vi.fn(),
   getRemindarrTags: vi.fn(),
+  getRemindarrSeries: vi.fn(),
   getRemindarrResults: vi.fn(),
   updateRemindarrSettings: vi.fn(),
   runRemindarr: vi.fn(),
@@ -21,6 +22,7 @@ import { queryKeys } from "@/shared/lib/queries/keys"
 import {
   useRemindarrBadgeCount,
   useRemindarrResults,
+  useRemindarrSeries,
   useRemindarrSettings,
   useRemindarrStatus,
   useRemindarrTags,
@@ -35,10 +37,13 @@ function status(enabled: boolean, unwatched: number): RemindarrStatus {
       enabled,
       interval_minutes: 60,
       tag_ids: [1],
+      series_picks: [],
       monitored_only: true,
+      notify_telegram: false,
     },
     running: false,
     plex_configured: true,
+    telegram_configured: false,
     last_success_at: null,
     last_attempt_at: null,
     last_error: null,
@@ -59,6 +64,9 @@ beforeEach(() => {
     status(true, 0).settings,
   )
   vi.mocked(api.getRemindarrTags).mockResolvedValue([{ id: 1, label: "anime" }])
+  vi.mocked(api.getRemindarrSeries).mockResolvedValue([
+    { id: 4, title: "Starfall Academy", tag_ids: [1] },
+  ])
   vi.mocked(api.getRemindarrResults).mockResolvedValue({
     last_success_at: null,
     series: [],
@@ -84,10 +92,55 @@ describe("Remindarr queries", () => {
       queryKeys.remindarrStatus,
       queryKeys.remindarrSettings,
       queryKeys.remindarrTags,
+      queryKeys.remindarrSeries,
       queryKeys.remindarrResults,
     ]) {
       expect(key[0]).toBe("remindarr")
     }
+  })
+})
+
+describe("useRemindarrSeries", () => {
+  it("does not read Sonarr until enabled", async () => {
+    const { wrapper } = setup()
+    const { result, rerender } = renderHook(
+      ({ enabled }) => useRemindarrSeries({ enabled }),
+      { wrapper, initialProps: { enabled: false } },
+    )
+    expect(result.current.fetchStatus).toBe("idle")
+    expect(api.getRemindarrSeries).not.toHaveBeenCalled()
+    rerender({ enabled: true })
+    await waitFor(() => expect(result.current.isSuccess).toBe(true))
+    expect(result.current.data).toEqual([
+      { id: 4, title: "Starfall Academy", tag_ids: [1] },
+    ])
+  })
+
+  it("reuses the list when the last tag is collapsed and one is reopened", async () => {
+    const { queryClient, wrapper } = setup()
+    const { result, rerender } = renderHook(
+      ({ enabled }) => useRemindarrSeries({ enabled }),
+      { wrapper, initialProps: { enabled: true } },
+    )
+    await waitFor(() => expect(result.current.isSuccess).toBe(true))
+    expect(api.getRemindarrSeries).toHaveBeenCalledTimes(1)
+
+    // Collapse (the query is disabled), then reopen: no second library read.
+    rerender({ enabled: false })
+    rerender({ enabled: true })
+    await act(async () => {
+      await Promise.resolve()
+    })
+    expect(result.current.isFetching).toBe(false)
+    expect(api.getRemindarrSeries).toHaveBeenCalledTimes(1)
+
+    // A settings save or refresh invalidates the Remindarr prefix while the
+    // panel is closed; the next reopen reads Sonarr again.
+    rerender({ enabled: false })
+    await act(() => queryClient.invalidateQueries({ queryKey: ["remindarr"] }))
+    expect(api.getRemindarrSeries).toHaveBeenCalledTimes(1)
+    rerender({ enabled: true })
+    await waitFor(() => expect(api.getRemindarrSeries).toHaveBeenCalledTimes(2))
   })
 })
 

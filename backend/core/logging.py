@@ -12,13 +12,23 @@ from typing import Any
 
 _LOGGER_NAME = "aio_arr"
 
+# Third-party HTTP loggers held at WARNING. httpx logs every request URL at
+# INFO ("HTTP Request: POST <url>") and httpcore traces requests at DEBUG; the
+# Telegram Bot API carries the bot token in the URL path, so those records
+# must never be emitted.
+_QUIET_HTTP_LOGGERS = ("httpx", "httpcore")
+
 
 def configure_logging(level: str = "INFO") -> None:
     """Configure the root ``aio_arr`` logger with a concise one-line format.
 
     Calling this more than once replaces the handler so the configuration is
-    idempotent (useful across reloads and tests).
+    idempotent (useful across reloads and tests). The ``httpx`` and
+    ``httpcore`` loggers are held at WARNING whatever ``level`` is, so request
+    URLs (which can carry a Telegram bot token) never reach the logs.
     """
+    for name in _QUIET_HTTP_LOGGERS:
+        logging.getLogger(name).setLevel(logging.WARNING)
     logger = logging.getLogger(_LOGGER_NAME)
     numeric_level = getattr(logging, level.upper(), logging.INFO)
     logger.setLevel(numeric_level)

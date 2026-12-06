@@ -16,6 +16,7 @@ vi.mock("@/shared/lib/queries", () => ({
   useRemindarrStatus: vi.fn(),
   useRemindarrResults: vi.fn(),
   useRemindarrTags: vi.fn(),
+  useRemindarrSeries: vi.fn(),
   useRemindarrSettings: vi.fn(),
   useRunRemindarr: vi.fn(),
   useUpdateRemindarrSettings: vi.fn(),
@@ -29,6 +30,7 @@ import { TooltipProvider } from "@/shared/components/ui/tooltip"
 import type {
   RemindarrResults,
   RemindarrSeriesGroup,
+  RemindarrSeriesOption,
   RemindarrSettings,
   RemindarrSettingsUpdate,
   RemindarrStatus,
@@ -36,6 +38,7 @@ import type {
 } from "@/shared/lib/api"
 import {
   useRemindarrResults,
+  useRemindarrSeries,
   useRemindarrSettings,
   useRemindarrStatus,
   useRemindarrTags,
@@ -48,7 +51,9 @@ const SETTINGS: RemindarrSettings = {
   enabled: true,
   interval_minutes: 60,
   tag_ids: [1, 2],
+  series_picks: [],
   monitored_only: true,
+  notify_telegram: false,
 }
 
 const TAGS: RemindarrTag[] = [
@@ -61,6 +66,7 @@ const STATUS: RemindarrStatus = {
   settings: SETTINGS,
   running: false,
   plex_configured: true,
+  telegram_configured: true,
   last_success_at: "2026-11-21T09:00:00Z",
   last_attempt_at: "2026-11-21T09:00:00Z",
   last_error: null,
@@ -193,6 +199,9 @@ beforeEach(() => {
   vi.mocked(useRemindarrStatus).mockReturnValue(queryResult(STATUS))
   vi.mocked(useRemindarrResults).mockReturnValue(queryResult(RESULTS))
   vi.mocked(useRemindarrTags).mockReturnValue(queryResult(TAGS))
+  vi.mocked(useRemindarrSeries).mockReturnValue(
+    queryResult<RemindarrSeriesOption[]>([]),
+  )
   vi.mocked(useRemindarrSettings).mockReturnValue(queryResult(SETTINGS))
   vi.mocked(useRunRemindarr).mockReturnValue(mutationResult(runMutate))
   vi.mocked(useUpdateRemindarrSettings).mockReturnValue(
@@ -669,7 +678,9 @@ describe("Settings tab", () => {
       enabled: false,
       monitored_only: false,
       interval_minutes: 360,
+      // The selection is always sent as a consistent pair.
       tag_ids: [2, 3],
+      series_picks: [],
     })
   })
 
@@ -679,6 +690,72 @@ describe("Settings tab", () => {
     await user.click(screen.getByLabelText("anime"))
     await user.click(screen.getByLabelText("anime"))
     expect(screen.getByRole("button", { name: "Save" })).toBeDisabled()
+  })
+
+  describe("with saved series picks", () => {
+    const PICK_SERIES: RemindarrSeriesOption[] = [
+      { id: 30, title: "Bluey", tag_ids: [3] },
+      { id: 31, title: "Hilda", tag_ids: [3] },
+      { id: 10, title: "Dandadan", tag_ids: [1] },
+      { id: 11, title: "Frieren", tag_ids: [1] },
+    ]
+
+    function withPicks(picks: RemindarrSettings["series_picks"]) {
+      vi.mocked(useRemindarrSettings).mockReturnValue(
+        queryResult({ ...SETTINGS, series_picks: picks }),
+      )
+      vi.mocked(useRemindarrSeries).mockReturnValue(queryResult(PICK_SERIES))
+    }
+
+    async function openPanel(
+      user: ReturnType<typeof userEvent.setup>,
+      tag: string,
+    ) {
+      await user.click(
+        screen.getByRole("button", { name: `Show series for ${tag}` }),
+      )
+      return screen.getByRole("group", { name: `Series tagged ${tag}` })
+    }
+
+    it("sends a changed pick together with the full tags", async () => {
+      withPicks([{ tag_id: 3, series_ids: [30] }])
+      const user = userEvent.setup()
+      render(<Remindarr />)
+      const kids = await openPanel(user, "kids")
+      await user.click(within(kids).getByLabelText("Hilda"))
+      await user.click(screen.getByRole("button", { name: "Save" }))
+      expect(saveMutate).toHaveBeenCalledWith({
+        tag_ids: [1, 2],
+        series_picks: [{ tag_id: 3, series_ids: [30, 31] }],
+      })
+    })
+
+    it("treats reordered picked series as unchanged", async () => {
+      withPicks([{ tag_id: 3, series_ids: [30, 31] }])
+      const user = userEvent.setup()
+      render(<Remindarr />)
+      const kids = await openPanel(user, "kids")
+      await user.click(within(kids).getByLabelText("Bluey"))
+      expect(screen.getByRole("button", { name: "Save" })).toBeEnabled()
+      await user.click(within(kids).getByLabelText("Bluey"))
+      // The draft now holds [31, 30]: the same picks in another order.
+      expect(screen.getByRole("button", { name: "Save" })).toBeDisabled()
+    })
+
+    it("sends a pick that moved to another tag", async () => {
+      withPicks([{ tag_id: 3, series_ids: [30] }])
+      const user = userEvent.setup()
+      render(<Remindarr />)
+      const kids = await openPanel(user, "kids")
+      await user.click(within(kids).getByLabelText("Bluey"))
+      const anime = await openPanel(user, "anime")
+      await user.click(within(anime).getByLabelText("Dandadan"))
+      await user.click(screen.getByRole("button", { name: "Save" }))
+      expect(saveMutate).toHaveBeenCalledWith({
+        tag_ids: [2],
+        series_picks: [{ tag_id: 1, series_ids: [11] }],
+      })
+    })
   })
 
   it("keeps a saved interval outside the offered options", async () => {
@@ -703,6 +780,27 @@ describe("Settings tab", () => {
       "12 hours",
       "1 day",
     ])
+  })
+
+  it("sends the Telegram notifications switch", async () => {
+    const user = userEvent.setup()
+    render(<Remindarr />)
+    const toggle = screen.getByRole("switch", {
+      name: "Send Telegram notifications",
+    })
+    expect(toggle).not.toBeChecked()
+    expect(
+      screen.queryByText("Telegram is not set up yet."),
+    ).not.toBeInTheDocument()
+    await user.click(toggle)
+    await user.click(screen.getByRole("button", { name: "Save" }))
+    expect(saveMutate).toHaveBeenCalledWith({ notify_telegram: true })
+  })
+
+  it("warns while Telegram is not set up", () => {
+    withStatus({ telegram_configured: false })
+    render(<Remindarr />)
+    expect(screen.getByText("Telegram is not set up yet.")).toBeInTheDocument()
   })
 
   it("disables the form while saving", () => {

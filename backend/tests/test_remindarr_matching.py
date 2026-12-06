@@ -45,12 +45,12 @@ def test_select_series_matches_any_selected_tag() -> None:
         {"id": 5, "tags": [True]},
         {"id": 6},
     ]
-    selected = select_series(series, [1, 2], monitored_only=False)
+    selected = select_series(series, [1, 2], [], monitored_only=False)
     assert [item["id"] for item in selected] == [1, 2]
 
 
 def test_select_series_with_no_tags_tracks_nothing() -> None:
-    assert select_series([{"id": 1, "tags": [1]}], [], monitored_only=False) == []
+    assert select_series([{"id": 1, "tags": [1]}], [], [], monitored_only=False) == []
 
 
 def test_select_series_respects_monitored_only() -> None:
@@ -59,8 +59,53 @@ def test_select_series_respects_monitored_only() -> None:
         {"id": 2, "tags": [1], "monitored": False},
         {"id": 3, "tags": [1]},
     ]
-    assert [item["id"] for item in select_series(series, [1], True)] == [1, 3]
-    assert [item["id"] for item in select_series(series, [1], False)] == [1, 2, 3]
+    assert [item["id"] for item in select_series(series, [1], [], True)] == [1, 3]
+    assert [item["id"] for item in select_series(series, [1], [], False)] == [1, 2, 3]
+
+
+def test_select_series_tracks_only_picked_series_of_a_partial_tag() -> None:
+    series = [
+        {"id": 10, "tags": [7]},
+        {"id": 11, "tags": [7]},
+        {"id": 12, "tags": [7]},
+    ]
+    picks = [{"tag_id": 7, "series_ids": [10, 12]}]
+    selected = select_series(series, [], picks, monitored_only=False)
+    assert [item["id"] for item in selected] == [10, 12]
+
+
+def test_select_series_drops_a_pick_whose_series_lost_the_tag_or_is_gone() -> None:
+    # Series 10 no longer carries tag 7; series 99 no longer exists in Sonarr.
+    series = [{"id": 10, "tags": [8]}, {"id": 11, "tags": [7]}]
+    picks = [{"tag_id": 7, "series_ids": [10, 11, 99]}]
+    selected = select_series(series, [], picks, monitored_only=False)
+    assert [item["id"] for item in selected] == [11]
+
+
+def test_select_series_applies_monitored_only_to_picks() -> None:
+    series = [
+        {"id": 10, "tags": [7], "monitored": False},
+        {"id": 11, "tags": [7]},
+    ]
+    picks = [{"tag_id": 7, "series_ids": [10, 11]}]
+    assert [item["id"] for item in select_series(series, [], picks, True)] == [11]
+    assert [item["id"] for item in select_series(series, [], picks, False)] == [
+        10,
+        11,
+    ]
+
+
+def test_select_series_under_a_full_and_a_partial_tag_is_tracked_once() -> None:
+    # Series 10 carries the full tag 1 and the partial tag 7 without being
+    # picked; series 11 carries both and is picked: each is listed once.
+    series = [
+        {"id": 10, "tags": [1, 7]},
+        {"id": 11, "tags": [1, 7]},
+        {"id": 12, "tags": [7]},
+    ]
+    picks = [{"tag_id": 7, "series_ids": [11]}]
+    selected = select_series(series, [1], picks, monitored_only=False)
+    assert [item["id"] for item in selected] == [10, 11]
 
 
 def test_downloaded_episodes_need_a_file_and_monitoring_when_required() -> None:

@@ -114,6 +114,7 @@ export {
 export {
   useRemindarrBadgeCount,
   useRemindarrResults,
+  useRemindarrSeries,
   useRemindarrSettings,
   useRemindarrStatus,
   useRemindarrTags,
