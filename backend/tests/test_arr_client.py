@@ -110,6 +110,39 @@ async def test_library_items_network_error_returns_empty() -> None:
     assert await make_client(name="sonarr").library_items() == []
 
 
+# idna 3.22 applies RFC 5893 bidi rules to every label once one is right-to-left,
+# so this digit-initial label beside a Hebrew one makes HTTPX raise InvalidURL.
+_BIDI_INVALID_BASE = "http://3d.שלום.example"
+
+
+@respx.mock
+async def test_test_connection_invalid_saved_url_fails_safely() -> None:
+    # No route is registered: the request must fail before reaching a transport.
+    result = await make_client(base_url=_BIDI_INVALID_BASE).test_connection()
+    assert result["ok"] is False
+    assert result["detail"].startswith("Connection failed: Invalid IDNA hostname")
+
+
+@respx.mock
+async def test_library_items_invalid_saved_url_returns_empty() -> None:
+    client = make_client(name="sonarr", base_url=_BIDI_INVALID_BASE)
+    assert await client.library_items() == []
+
+
+@respx.mock
+async def test_internationalised_host_still_connects() -> None:
+    # Control: a single right-to-left label with an ASCII sibling stays valid.
+    route = respx.get("http://sonarr.xn--9dbne9b.example/api/v3/system/status").mock(
+        return_value=httpx.Response(200, json={"appName": "Sonarr"})
+    )
+    client = make_client(base_url="http://sonarr.שלום.example")
+    assert await client.test_connection() == {
+        "ok": True,
+        "detail": "Connected to Sonarr",
+    }
+    assert route.called
+
+
 async def test_aclose() -> None:
     await make_client().aclose()
 

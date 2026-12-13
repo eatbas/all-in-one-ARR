@@ -92,7 +92,8 @@ class QbittorrentClient:
                     "Referer": self._base_url,
                 },
             )
-        except httpx.HTTPError as exc:
+        # ``InvalidURL`` (not an ``HTTPError``) covers a saved unrequestable host.
+        except (httpx.HTTPError, httpx.InvalidURL) as exc:
             return {"ok": False, "detail": f"Connection failed: {exc}"}
         if response.status_code in (401, 403):
             return {"ok": False, "detail": "qBittorrent rejected the API key"}

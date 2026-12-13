@@ -217,7 +217,8 @@ class PlexClient:
             response = await self._client.get(
                 f"{self._base_url}{path}", headers=self._headers(), params=params
             )
-        except httpx.HTTPError as exc:
+        # ``InvalidURL`` (not an ``HTTPError``) covers a saved unrequestable host.
+        except (httpx.HTTPError, httpx.InvalidURL) as exc:
             raise PlexClientError(f"Connection to Plex failed: {exc}") from exc
         if response.status_code in (401, 403):
             raise PlexClientError(

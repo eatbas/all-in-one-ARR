@@ -1,5 +1,5 @@
 import { RefreshCwIcon } from "lucide-react"
-import { Link } from "react-router-dom"
+import { Link } from "react-router"
 
 import { StatBlock } from "@/shared/components/stat-block"
 import { Button } from "@/shared/components/ui/button"

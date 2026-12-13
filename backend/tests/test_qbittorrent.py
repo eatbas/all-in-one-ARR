@@ -88,6 +88,15 @@ async def test_network_error_is_reported() -> None:
 
 
 @respx.mock
+async def test_invalid_saved_url_is_reported() -> None:
+    # idna 3.22 rejects this mixed-direction host; HTTPX raises InvalidURL,
+    # which is not an HTTPError, before any route could be reached.
+    result = await make_client(base_url="http://3d.שלום.example").test_connection()
+    assert result["ok"] is False
+    assert result["detail"].startswith("Connection failed: Invalid IDNA hostname")
+
+
+@respx.mock
 async def test_update_credentials_changes_target() -> None:
     new_version = "http://other:9090/api/v2/app/version"
     route = respx.get(new_version).mock(return_value=httpx.Response(200, text="v5.2.1"))

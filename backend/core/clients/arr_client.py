@@ -48,8 +48,8 @@ class ArrClient:
         Used by the Trending page to flag titles already present in Radarr/Sonarr.
         The endpoint differs by app — Radarr exposes ``/api/v3/movie`` and Sonarr
         ``/api/v3/series`` — selected from ``name``. Never raises: any error
-        (unconfigured, network, non-200, malformed body) degrades to an empty list
-        so a dead Arr never breaks the Trending page.
+        (unconfigured, unrequestable URL, network, non-200, malformed body)
+        degrades to an empty list so a dead Arr never breaks the Trending page.
         """
         if not self._base_url or not self._api_key:
             return []
@@ -58,7 +58,9 @@ class ArrClient:
             response = await self._client.get(
                 f"{self._base_url}{path}", headers={"X-Api-Key": self._api_key}
             )
-        except httpx.HTTPError as exc:
+        # ``InvalidURL`` is not an ``HTTPError``; a URL saved before a stricter
+        # hostname rule (e.g. idna 3.22's bidi checks) raises it on every call.
+        except (httpx.HTTPError, httpx.InvalidURL) as exc:
             self._log.debug("%s library fetch failed: %s", self._name, exc)
             return []
         if response.status_code != 200:
@@ -77,7 +79,7 @@ class ArrClient:
                 f"{self._base_url}/api/v3/system/status",
                 headers={"X-Api-Key": self._api_key},
             )
-        except httpx.HTTPError as exc:
+        except (httpx.HTTPError, httpx.InvalidURL) as exc:
             return {"ok": False, "detail": f"Connection failed: {exc}"}
         if response.status_code == 200:
             data = response.json()

@@ -27,7 +27,7 @@ colorama==0.4.6 ; sys_platform == 'win32'
     # via pytest
 coverage==7.18.0
     # via pytest-cov
-fastapi==0.165.2
+fastapi==0.168.0
     # via aio-arr (backend/pyproject.toml)
 h11==0.16.0
     # via
@@ -41,7 +41,7 @@ httpx==0.29.0
     # via
     #   aio-arr (backend/pyproject.toml)
     #   respx
-idna==3.21
+idna==3.22
     # via
     #   anyio
     #   httpx
@@ -95,7 +95,7 @@ pyyaml==6.0.4
     # via uvicorn
 respx==0.23.1
     # via aio-arr (backend/pyproject.toml)
-ruff==0.17.6
+ruff==0.17.7
     # via aio-arr (backend/pyproject.toml)
 starlette==1.10.0
     # via fastapi
@@ -120,9 +120,9 @@ tzdata==2026.6 ; sys_platform == 'win32'
     # via tzlocal
 tzlocal==5.4.5
     # via apscheduler
-uvicorn==0.55.0
+uvicorn==0.56.0
     # via aio-arr (backend/pyproject.toml)
-uvloop==0.23.0 ; platform_python_implementation != 'PyPy' and sys_platform != 'cygwin' and sys_platform != 'win32'
+uvloop==0.24.0 ; platform_python_implementation != 'PyPy' and sys_platform != 'cygwin' and sys_platform != 'win32'
     # via uvicorn
 watchfiles==1.3.0
     # via uvicorn

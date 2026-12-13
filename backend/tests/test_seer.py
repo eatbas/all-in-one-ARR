@@ -290,6 +290,16 @@ async def test_test_connection_network_error() -> None:
 
 
 @respx.mock
+async def test_test_connection_invalid_saved_url_fails_safely() -> None:
+    # idna 3.22 rejects this mixed-direction host; HTTPX raises InvalidURL,
+    # which is not an HTTPError, before any route could be reached.
+    client = SeerClient(base_url="http://3d.שלום.example", api_key="key")
+    result = await client.test_connection()
+    assert result["ok"] is False
+    assert result["detail"].startswith("Connection failed: Invalid IDNA hostname")
+
+
+@respx.mock
 async def test_update_credentials_changes_target() -> None:
     respx.get("http://new:5055/api/v1/movie/100").mock(
         return_value=httpx.Response(200, json={"mediaInfo": {"status": AVAILABLE}})

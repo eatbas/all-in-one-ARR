@@ -12,6 +12,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
+import httpx
 from fastapi import APIRouter
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
@@ -83,6 +84,23 @@ def _services_response(ctx: AppContext) -> dict[str, dict[str, Any]]:
     return ctx.settings_store.masked_services()
 
 
+def _requestable_service_url(url: str) -> str:
+    """Normalise a submitted service URL and confirm HTTPX can request it.
+
+    The scheme check in :func:`normalise_service_url` does not parse the host,
+    so a value HTTPX later refuses (for example an IDNA hostname that breaks
+    the RFC 5893 bidirectional rules, such as ``3d.שלום.example``) would be
+    saved and then fail every request. Raises ``ValueError`` carrying the
+    user-facing detail for either problem.
+    """
+    normalised = normalise_service_url(url)
+    try:
+        httpx.URL(normalised)
+    except httpx.InvalidURL as exc:
+        raise ValueError(f"URL is not valid: {exc}") from exc
+    return normalised
+
+
 def _invalid_chat_id(chat_id: str | None) -> bool:
     """Whether a non-blank ``chat_id`` is neither numeric nor an @username."""
     if chat_id is None or not chat_id.strip():
@@ -116,13 +134,12 @@ def create_services_router(ctx: AppContext) -> APIRouter:
         before = ctx.settings_store.service_fields(name)
         url = body.url
         if url is not None and url.strip():
+            # Validate before anything is stored or pushed into the live client,
+            # so a rejected URL leaves the previous connection in place.
             try:
-                url = normalise_service_url(url)
-            except ValueError:
-                return JSONResponse(
-                    status_code=422,
-                    content={"detail": "URL must start with http:// or https://"},
-                )
+                url = _requestable_service_url(url)
+            except ValueError as exc:
+                return JSONResponse(status_code=422, content={"detail": str(exc)})
         # Only services declaring ``chat_id`` validate it; any other service
         # ignores the field, like every other field it does not declare.
         if "chat_id" in desc.fields and _invalid_chat_id(body.chat_id):

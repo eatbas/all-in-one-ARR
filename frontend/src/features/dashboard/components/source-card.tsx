@@ -1,5 +1,5 @@
 import { ArrowUpRightIcon } from "lucide-react"
-import { Link } from "react-router-dom"
+import { Link } from "react-router"
 
 import { Badge } from "@/shared/components/ui/badge"
 import { Card, CardContent, CardHeader } from "@/shared/components/ui/card"

@@ -63,6 +63,16 @@ async def test_network_error_is_reported() -> None:
 
 
 @respx.mock
+async def test_invalid_saved_url_is_reported() -> None:
+    # idna 3.22 rejects this mixed-direction host; HTTPX raises InvalidURL,
+    # which is not an HTTPError, before any route could be reached.
+    client = SabnzbdClient(base_url="http://3d.שלום.example", api_key="x")
+    result = await client.test_connection()
+    assert result["ok"] is False
+    assert result["detail"].startswith("Connection failed: Invalid IDNA hostname")
+
+
+@respx.mock
 async def test_non_json_body_is_handled() -> None:
     # A 200 whose body is not JSON must degrade gracefully, not raise.
     respx.get(_API).mock(return_value=httpx.Response(200, text="<html>nope</html>"))

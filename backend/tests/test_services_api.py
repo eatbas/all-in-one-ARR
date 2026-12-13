@@ -2,13 +2,22 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+from typing import TYPE_CHECKING
 from unittest.mock import AsyncMock
 
+import httpx
+import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from core.clients.arr_client import ArrClient
 from core.services_api import create_services_router
+from core.settings_store import SettingsStore
 from tests.conftest import StubArr, StubService, make_ctx
+
+if TYPE_CHECKING:
+    from core.context import AppContext
 
 
 def build_client(ctx) -> TestClient:
@@ -333,3 +342,127 @@ def test_test_telegram_service_sends_through_test_connection(db) -> None:
     ctx.telegram.test_connection.assert_awaited_once()
     ctx.telegram.status_probe.assert_not_awaited()
     assert "Telegram connection test passed" in _activity_actions(ctx)
+
+
+# ---- URL host validation against the real client and HTTPX ----
+#
+# idna 3.22 applies the RFC 5893 bidirectional rules to every label once any
+# label is right-to-left, so HTTPX raises ``InvalidURL`` (not an ``HTTPError``)
+# for this digit-initial label beside a Hebrew one. The scheme check alone lets
+# it through, so these cases drive the real ``ArrClient`` through a mock
+# transport: no DNS, sockets or live services.
+_BIDI_INVALID_URL = "http://3d.שלום.example"
+_SONARR_STATUS = {"appName": "Sonarr", "version": "4.0.1"}
+_SONARR_SERIES = [{"tvdbId": 121361, "title": "GoT"}]
+
+
+def _sonarr_transport(seen: list[httpx.Request]) -> httpx.MockTransport:
+    """Serve synthetic Sonarr status and library responses, recording requests."""
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        if request.url.path == "/api/v3/system/status":
+            return httpx.Response(200, json=_SONARR_STATUS)
+        if request.url.path == "/api/v3/series":
+            return httpx.Response(200, json=_SONARR_SERIES)
+        return httpx.Response(404)
+
+    return httpx.MockTransport(handler)
+
+
+def _real_sonarr_app(
+    db, tmp_path: Path, sonarr_http: httpx.AsyncClient, *, url: str
+) -> tuple[AppContext, ArrClient, FastAPI]:
+    """Wire a real settings store and Sonarr client holding ``url`` as saved."""
+    store = SettingsStore(str(tmp_path / "settings.json"))
+    store.update_service_fields("sonarr", url=url, api_key="key")
+    fields = store.service_fields("sonarr")
+    sonarr = ArrClient(
+        name="sonarr",
+        base_url=fields["url"],
+        api_key=fields["api_key"],
+        http_client=sonarr_http,
+    )
+    ctx = make_ctx(db=db, sonarr=sonarr, settings_store=store)
+    app = FastAPI()
+    app.include_router(create_services_router(ctx))
+    return ctx, sonarr, app
+
+
+async def test_put_service_rejects_an_unrequestable_host(db, tmp_path) -> None:
+    seen: list[httpx.Request] = []
+    async with httpx.AsyncClient(transport=_sonarr_transport(seen)) as sonarr_http:
+        ctx, sonarr, app = _real_sonarr_app(
+            db, tmp_path, sonarr_http, url="http://sonarr:8989"
+        )
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://t") as api:
+            resp = await api.put(
+                "/api/settings/services/sonarr",
+                json={"url": _BIDI_INVALID_URL, "api_key": "new-key"},
+            )
+    assert resp.status_code == 422
+    assert resp.json()["detail"].startswith("URL is not valid: Invalid IDNA hostname")
+    # The previous connection is kept in both the store and the live client.
+    assert ctx.settings_store.service_fields("sonarr") == {
+        "url": "http://sonarr:8989",
+        "api_key": "key",
+    }
+    assert sonarr.connection_fields() == {
+        "base_url": "http://sonarr:8989",
+        "api_key": "key",
+    }
+    assert not any("connection saved" in a for a in _activity_actions(ctx))
+    assert seen == []
+
+
+@pytest.mark.parametrize(
+    ("submitted", "requested_host"),
+    [
+        ("sonarr:8989", "sonarr"),
+        ("http://sonarr.שלום.example", "sonarr.xn--9dbne9b.example"),
+    ],
+    ids=["ascii", "internationalised"],
+)
+async def test_put_service_accepts_valid_hosts_end_to_end(
+    db, tmp_path, submitted: str, requested_host: str
+) -> None:
+    seen: list[httpx.Request] = []
+    async with httpx.AsyncClient(transport=_sonarr_transport(seen)) as sonarr_http:
+        ctx, sonarr, app = _real_sonarr_app(db, tmp_path, sonarr_http, url="")
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://t") as api:
+            saved = await api.put(
+                "/api/settings/services/sonarr", json={"url": submitted}
+            )
+            tested = await api.post("/api/services/sonarr/test")
+        library = await sonarr.library_items()
+    assert saved.status_code == 200
+    stored_url = ctx.settings_store.service_fields("sonarr")["url"]
+    assert saved.json()["sonarr"]["url"] == stored_url
+    assert sonarr.connection_fields()["base_url"] == stored_url
+    assert tested.status_code == 200
+    assert tested.json() == {"ok": True, "detail": "Connected to Sonarr 4.0.1"}
+    assert library == _SONARR_SERIES
+    assert [request.url.host for request in seen] == [requested_host] * 2
+
+
+async def test_previously_saved_unrequestable_host_fails_safely(db, tmp_path) -> None:
+    # A value saved before the stricter rule (the store itself only checks the
+    # scheme) must yield a failed test and an empty library, not HTTP 500.
+    seen: list[httpx.Request] = []
+    async with httpx.AsyncClient(transport=_sonarr_transport(seen)) as sonarr_http:
+        ctx, sonarr, app = _real_sonarr_app(
+            db, tmp_path, sonarr_http, url=_BIDI_INVALID_URL
+        )
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://t") as api:
+            tested = await api.post("/api/services/sonarr/test")
+        library = await sonarr.library_items()
+    assert tested.status_code == 200
+    body = tested.json()
+    assert body["ok"] is False
+    assert body["detail"].startswith("Connection failed: Invalid IDNA hostname")
+    assert "Sonarr connection test failed" in _activity_actions(ctx)
+    assert library == []
+    assert seen == []

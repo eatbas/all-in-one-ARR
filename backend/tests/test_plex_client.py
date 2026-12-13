@@ -98,6 +98,18 @@ async def test_transport_error_reports_failure() -> None:
 
 
 @respx.mock
+async def test_invalid_saved_url_reports_failure() -> None:
+    # idna 3.22 rejects this mixed-direction host; HTTPX raises InvalidURL,
+    # which is not an HTTPError, before any route could be reached.
+    result = await make_client(base_url="http://3d.שלום.example").test_connection()
+    assert result["ok"] is False
+    assert result["detail"].startswith(
+        "Connection to Plex failed: Invalid IDNA hostname"
+    )
+    assert _TOKEN not in result["detail"]
+
+
+@respx.mock
 async def test_non_json_response_is_an_error() -> None:
     respx.get(_IDENTITY).mock(return_value=httpx.Response(200, text="<html>login"))
     result = await make_client().test_connection()

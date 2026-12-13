@@ -64,7 +64,8 @@ class SabnzbdClient:
                     "apikey": self._api_key,
                 },
             )
-        except httpx.HTTPError as exc:
+        # ``InvalidURL`` (not an ``HTTPError``) covers a saved unrequestable host.
+        except (httpx.HTTPError, httpx.InvalidURL) as exc:
             return {"ok": False, "detail": f"Connection failed: {exc}"}
         if response.status_code != 200:
             return {

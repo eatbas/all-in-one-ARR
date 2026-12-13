@@ -6,10 +6,11 @@
 import "@testing-library/jest-dom/vitest"
 import { vi } from "vitest"
 
-// jsdom does not implement `matchMedia`; `ThemeProvider` and some Radix
-// primitives call it. Default to the "light" preference (`matches: false`);
-// tests that need OS-dark or `change` events override `window.matchMedia`
-// locally.
+// jsdom 31.1+ evaluates `matchMedia` against its fixed 1024px, light-scheme
+// viewport, which would make width queries environment-specific; `ThemeProvider`
+// and some Radix primitives call it. Replace it with a deterministic stub that
+// defaults to the "light" preference (`matches: false` for every query); tests
+// that need OS-dark or `change` events override `window.matchMedia` locally.
 window.matchMedia = vi.fn().mockImplementation((query: string) => ({
   matches: false,
   media: query,
@@ -88,9 +89,8 @@ function installMemoryStorage(name: "localStorage" | "sessionStorage"): void {
 installMemoryStorage("localStorage")
 installMemoryStorage("sessionStorage")
 
-// jsdom either omits or throws for these element APIs that Radix touches when a
-// menu/dropdown opens; replace them with no-ops so interactions can proceed.
+// jsdom does not implement `scrollIntoView`, which Radix calls when a
+// menu/select opens; replace it with a no-op so interactions can proceed.
+// Pointer capture is native since jsdom 31.1 (`hasPointerCapture` reports false
+// and capture calls accept the mouse pointer), so it is not stubbed here.
 Element.prototype.scrollIntoView = (): void => {}
-Element.prototype.hasPointerCapture = (): boolean => false
-Element.prototype.setPointerCapture = (): void => {}
-Element.prototype.releasePointerCapture = (): void => {}

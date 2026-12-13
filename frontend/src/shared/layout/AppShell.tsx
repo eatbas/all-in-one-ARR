@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react"
 import { PanelLeftCloseIcon, PanelLeftOpenIcon } from "lucide-react"
-import { NavLink, Outlet, useLocation } from "react-router-dom"
+import { NavLink, Outlet, useLocation } from "react-router"
 
 import { BrandLogo } from "@/shared/components/brand-logo"
 import { Button } from "@/shared/components/ui/button"

@@ -558,7 +558,8 @@ class SeerClient:
             response = await self._client.get(
                 f"{self._base_url}/api/v1/auth/me", headers=self._headers
             )
-        except httpx.HTTPError as exc:
+        # ``InvalidURL`` (not an ``HTTPError``) covers a saved unrequestable host.
+        except (httpx.HTTPError, httpx.InvalidURL) as exc:
             return {"ok": False, "detail": f"Connection failed: {exc}"}
         if response.status_code == 200:
             data = response.json()
