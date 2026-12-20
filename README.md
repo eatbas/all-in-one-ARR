@@ -984,16 +984,16 @@ uvicorn main:app --app-dir backend --port 3223
 
 The FastAPI app then serves `frontend/dist` at `/`.
 
-Dependency maintenance is assessed with Python **3.14.11**, Node **26.15.0**
+Dependency maintenance is assessed with Python **3.14.11**, Node **26.15.1**
 and its bundled npm **11.21.3**. Node **24.24.0** / npm **11.21.3** is also a
 compatible local check environment. Python stays on the 3.14 line; 3.15 is a
 separate interpreter migration. npm stays at the bundled 11.21.3; npm 12 is a
 separate package-manager migration because it blocks dependency lifecycle
 scripts unless they are explicitly allowed. TypeScript stays at **6.0.3**
-because `typescript-eslint@8.75.0` requires TypeScript `>=4.8.4 <6.1.0`.
+because `typescript-eslint@8.76.0` requires TypeScript `>=4.8.4 <6.1.0`.
 Dependabot therefore ignores TypeScript major and minor updates. APScheduler
 stays at **4.0.0a6**; see Notes & limitations below. Prettier is pinned exactly
-at **3.10.2**. jsdom's XML parser chain (`saxes` and `xmlchars`) comes from
+at **3.10.3**. jsdom's XML parser chain (`saxes` and `xmlchars`) comes from
 archived upstream repositories; it is development-only (tests) and is tracked
 for replacement through jsdom rather than overridden here.
 
@@ -1001,19 +1001,24 @@ Install the lock generator in the virtual environment and regenerate the univers
 Python lock from the repository root with the assessed versions:
 
 ```bash
-.venv/bin/python -m pip install pip==26.3.1 uv==0.13.15
+.venv/bin/python -m pip install pip==26.3.1 uv==0.14.0
 .venv/bin/uv pip compile --refresh backend/pyproject.toml --all-extras --universal --prerelease explicit \
-  --upgrade-package 'ruff==0.17.7' \
-  --upgrade-package 'fastapi==0.168.0' \
-  --upgrade-package 'uvicorn==0.56.0' \
-  --upgrade-package 'uvloop==0.24.0' \
-  --upgrade-package 'idna==3.22' \
+  --upgrade-package 'fastapi==0.168.3' \
+  --upgrade-package 'starlette==1.11.2' \
+  --upgrade-package 'uvicorn==0.58.0' \
+  --upgrade-package 'prometheus-client==0.27.0' \
+  --upgrade-package 'opentelemetry-api==1.46.2' \
+  --upgrade-package 'pyyaml==6.0.5' \
+  --upgrade-package 'ruff==0.17.8' \
+  --upgrade-package 'mypy==2.5.0' \
   -o backend/requirements.lock
 ```
 
-The output preserves other existing pins, including Starlette 1.10.0 and AnyIO
-4.16.0. Review all lock changes and install the backend with its lock constraint
-after regeneration. The isolated build backend is pinned separately in
+The output preserves other existing pins, including AnyIO 4.16.0; Starlette
+1.11.2 stays a transitive FastAPI dependency. Without `--upgrade-package`
+arguments the same command reproduces the committed lock byte for byte. Review
+all lock changes and install the backend with its lock constraint after
+regeneration. The isolated build backend is pinned separately in
 `backend/pyproject.toml`. Dependabot's pip updates edit `backend/pyproject.toml`
 only; they do not regenerate this universal lock, so a manifest-only pull request
 still needs the command above and a review of the lock diff.
@@ -1347,7 +1352,7 @@ after both check jobs have passed.
 
 ### Frontend: adding a menu or component
 
-- Add a shadcn component: `cd frontend && npx shadcn@4.23.0 add <component>`.
+- Add a shadcn component: `cd frontend && npx shadcn@4.24.1 add <component>`.
 - Add a menu/route: extend the nav config in
   `frontend/src/shared/layout/nav-config.tsx` and add a route in
   `frontend/src/App.tsx` (feature pages live under `frontend/src/features/<name>/`).

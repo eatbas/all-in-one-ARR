@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 
 # ---- Stage 1: build the React dashboard ----
-FROM node:26.15.0-slim@sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe64079911ede70f426a8346818 AS frontend
+FROM node:26.15.1-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e AS frontend
 WORKDIR /frontend
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci
@@ -9,7 +9,7 @@ COPY frontend/ ./
 RUN npm run build
 
 # ---- Stage 2: Python runtime (no Node toolchain) ----
-FROM python:3.14.11-slim@sha256:03d49e06b761277805c529646a538515c22d7b1e2240fc62b704b0e027a2ae2e AS runtime
+FROM python:3.14.11-slim@sha256:f184ac0582d6fbb935f7398493e0e2dc0a378afb0ee0ce9fe9cf42529e419f76 AS runtime
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     PIP_NO_CACHE_DIR=1
@@ -18,7 +18,7 @@ WORKDIR /app
 # Install Python dependencies first for better layer caching. requirements.lock
 # pins the exact resolved set (including the APScheduler 4 pre-release) so image
 # builds are reproducible; pyproject.toml stays the source of truth for which
-# packages are required. Regenerate the lock with:
+# packages are required. Regenerate the lock with uv 0.14.0 (see README):
 #   uv pip compile --refresh backend/pyproject.toml --all-extras --universal --prerelease explicit -o backend/requirements.lock
 COPY backend/pyproject.toml backend/requirements.lock ./
 COPY backend/core ./core

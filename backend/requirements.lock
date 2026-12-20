@@ -27,7 +27,7 @@ colorama==0.4.6 ; sys_platform == 'win32'
     # via pytest
 coverage==7.18.0
     # via pytest-cov
-fastapi==0.168.0
+fastapi==0.168.3
     # via aio-arr (backend/pyproject.toml)
 h11==0.16.0
     # via
@@ -49,13 +49,13 @@ iniconfig==2.3.1
     # via pytest
 librt==0.17.0 ; platform_python_implementation != 'PyPy'
     # via mypy
-mypy==2.4.1
+mypy==2.5.0
     # via aio-arr (backend/pyproject.toml)
 mypy-extensions==1.2.0
     # via
     #   librt
     #   mypy
-opentelemetry-api==1.46.1
+opentelemetry-api==1.46.2
     # via fastapi
 packaging==26.4
     # via pytest
@@ -65,7 +65,7 @@ pluggy==1.7.0
     # via
     #   pytest
     #   pytest-cov
-prometheus-client==0.26.0
+prometheus-client==0.27.0
     # via aio-arr (backend/pyproject.toml)
 pydantic==2.14.4
     # via
@@ -91,13 +91,13 @@ python-dotenv==1.2.4
     # via
     #   pydantic-settings
     #   uvicorn
-pyyaml==6.0.4
+pyyaml==6.0.5
     # via uvicorn
 respx==0.23.1
     # via aio-arr (backend/pyproject.toml)
-ruff==0.17.7
+ruff==0.17.8
     # via aio-arr (backend/pyproject.toml)
-starlette==1.10.0
+starlette==1.11.2
     # via fastapi
 tenacity==9.2.1
     # via apscheduler
@@ -120,7 +120,7 @@ tzdata==2026.6 ; sys_platform == 'win32'
     # via tzlocal
 tzlocal==5.4.5
     # via apscheduler
-uvicorn==0.56.0
+uvicorn==0.58.0
     # via aio-arr (backend/pyproject.toml)
 uvloop==0.24.0 ; platform_python_implementation != 'PyPy' and sys_platform != 'cygwin' and sys_platform != 'win32'
     # via uvicorn
