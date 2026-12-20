@@ -2,6 +2,7 @@ import { render, screen } from "@testing-library/react"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 vi.mock("@/shared/lib/queries", () => ({
+  useWatchedarrBadgeCount: vi.fn(() => null),
   useRemindarrBadgeCount: vi.fn(),
 }))
 

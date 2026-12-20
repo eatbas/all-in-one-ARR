@@ -1,4 +1,4 @@
-"""Outbound, read-only Plex Media Server client (connection test + watch state).
+"""Outbound Plex Media Server client (connection test + watch state).
 
 Remindarr reads three things from Plex: the TV library sections, each show's
 external GUIDs (to match Sonarr series by TVDB id) and each matched show's
@@ -8,7 +8,7 @@ with ``Accept: application/json``.
 The X-Plex-Token is sent **only** in the ``X-Plex-Token`` request header — never
 in the query string — so it cannot leak into request URLs, httpx error messages
 or logs. Plex scopes watch state (``viewCount``) to the account that owns the
-token, so results reflect that one account. Nothing here ever writes to Plex.
+token, so results reflect that one account. Watchedarr can request a library scan but never changes watch state.
 """
 
 from __future__ import annotations
@@ -96,7 +96,59 @@ def _collection(container: dict[str, Any], key: str, path: str) -> list[dict[str
 
 
 class PlexClient:
-    """Async, read-only client for the Plex Media Server HTTP API."""
+    """Async client for the Plex Media Server HTTP API."""
+
+    async def movie_sections(self) -> dict[str, str]:
+        """Map Plex movie library locations to section IDs, never users."""
+        path = "/library/sections"
+        sections = _collection(await self._get_container(path), "Directory", path)
+        return {
+            location["path"].rstrip("/"): str(section["key"])
+            for section in sections
+            if section.get("type") == "movie" and str(section.get("key")).isdigit()
+            for location in section.get("Location", [])
+            if isinstance(location, dict) and stripped_text(location.get("path"))
+        }
+
+    async def movie_files(self, section: str) -> dict[tuple[str, int], tuple[int, int]]:
+        """Exact file and TMDB identity mapped to this token's plays and last view."""
+        path = f"/library/sections/{quote(section, safe='')}/all"
+        data = await self._get_container(path, params={"type": 1, "includeGuids": 1})
+        files = {}
+        for item in _collection(data, "Metadata", path):
+            ids = {
+                int(match[1])
+                for guid in item.get("Guid", [])
+                if isinstance(guid, dict)
+                and (
+                    match := re.fullmatch(
+                        r"tmdb://([1-9][0-9]*)", stripped_text(guid.get("id"))
+                    )
+                )
+            }
+            if len(ids) != 1:
+                continue
+            tmdb = ids.pop()
+            for media in item.get("Media", []):
+                for part in media.get("Part", []):
+                    if file := stripped_text(part.get("file")):
+                        files[file, tmdb] = (
+                            coerce_int(item.get("viewCount"), 0),
+                            coerce_int(item.get("lastViewedAt"), 0),
+                        )
+        return files
+
+    async def scan_folder(self, section: str, root: str) -> None:
+        """Request a partial library scan after Radarr has confirmed a move."""
+        try:
+            response = await self._client.get(
+                f"{self._base_url}/library/sections/{quote(section, safe='')}/refresh",
+                headers=self._headers(),
+                params={"path": root},
+            )
+            response.raise_for_status()
+        except (httpx.HTTPError, httpx.InvalidURL) as exc:
+            raise PlexClientError("Plex library scan request failed") from exc
 
     def __init__(
         self,

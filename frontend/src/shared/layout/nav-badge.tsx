@@ -1,7 +1,10 @@
 import { Badge } from "@/shared/components/ui/badge"
 import { formatCount } from "@/shared/lib/format"
 import { cn } from "@/shared/lib/utils"
-import { useRemindarrBadgeCount } from "@/shared/lib/queries"
+import {
+  useRemindarrBadgeCount,
+  useWatchedarrBadgeCount,
+} from "@/shared/lib/queries"
 import type { NavBadgeSource } from "@/shared/layout/nav-config"
 
 interface NavBadgeProps {
@@ -20,14 +23,14 @@ interface NavBadgeProps {
  * the module is disabled or the status request fails.
  */
 export function NavBadge({ source, collapsed }: NavBadgeProps) {
-  // Every source's hook runs unconditionally (rules of hooks); Remindarr is
-  // the only source today.
-  const counts: Record<NavBadgeSource, number | null> = {
-    remindarr: useRemindarrBadgeCount(),
-  }
-  const count = counts[source]
+  const episodes = useRemindarrBadgeCount()
+  const movies = useWatchedarrBadgeCount()
+  const count = source === "watchedarr" ? movies : episodes
   if (count === null) return null
-  const label = formatCount(count, "unwatched episode")
+  const label = formatCount(
+    count,
+    source === "watchedarr" ? "watched movie" : "unwatched episode",
+  )
 
   return (
     <Badge

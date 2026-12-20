@@ -11,6 +11,7 @@ import { ListSyncarr } from "@/features/list-syncarr/ListSyncarr"
 import { Remindarr } from "@/features/remindarr/Remindarr"
 import { Settings } from "@/features/settings/Settings"
 import { Trending } from "@/features/trending/Trending"
+import { Watchedarr } from "@/features/watchedarr/Watchedarr"
 
 /** Client-side route table, nested inside the persistent {@link AppShell}. */
 export default function App() {
@@ -29,6 +30,7 @@ export default function App() {
         <Route path="/deletarr" element={<Deletarr />} />
         <Route path="/languagarr" element={<Languagarr />} />
         <Route path="/remindarr" element={<Remindarr />} />
+        <Route path="/watchedarr" element={<Watchedarr />} />
         <Route path="/settings" element={<Settings />} />
         {/* Unknown client-side routes fall back to the dashboard. */}
         <Route path="*" element={<Navigate to="/" replace />} />

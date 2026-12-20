@@ -2311,6 +2311,90 @@ export type ListSummary = {
 };
 
 /**
+ * MoveRecord
+ */
+export type MoveRecord = {
+    /**
+     * Destination
+     */
+    destination: string;
+    /**
+     * File
+     */
+    file: string;
+    /**
+     * Id
+     */
+    id: number;
+    /**
+     * Plex
+     */
+    plex?: 'Waiting for Plex' | 'Watched' | 'Check Plex' | null;
+    /**
+     * Source
+     */
+    source: string;
+    /**
+     * Status
+     */
+    status?: 'Pending' | 'Moved' | 'Rejected' | 'Check Radarr';
+    /**
+     * Submitted
+     */
+    submitted: number;
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Tmdb
+     */
+    tmdb: number;
+};
+
+/**
+ * MoveRequest
+ */
+export type MoveRequest = {
+    /**
+     * Confirmed
+     */
+    confirmed: true;
+    /**
+     * Moves
+     */
+    moves: Array<MovieMove>;
+};
+
+/**
+ * MovieMove
+ *
+ * The file and source identify the exact version shown at confirmation.
+ */
+export type MovieMove = {
+    /**
+     * Destination
+     */
+    destination: string;
+    /**
+     * File
+     */
+    file: string;
+    /**
+     * Id
+     */
+    id: number;
+    /**
+     * Source
+     */
+    source: string;
+    /**
+     * Tmdb
+     */
+    tmdb: number;
+};
+
+/**
  * RemindarrCounts
  */
 export type RemindarrCounts = {
@@ -3084,6 +3168,86 @@ export type ValidationError = {
      * Error Type
      */
     type: string;
+};
+
+/**
+ * WatchedMovie
+ */
+export type WatchedMovie = {
+    /**
+     * Animation
+     */
+    animation: boolean;
+    /**
+     * File
+     */
+    file: string;
+    /**
+     * Id
+     */
+    id: number;
+    /**
+     * Plays
+     */
+    plays: number;
+    /**
+     * Quality
+     */
+    quality: string;
+    /**
+     * Related
+     */
+    related: Array<string>;
+    /**
+     * Size
+     */
+    size: number;
+    /**
+     * Source
+     */
+    source: string;
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Tmdb
+     */
+    tmdb: number;
+    /**
+     * Watched
+     */
+    watched: number;
+    /**
+     * Year
+     */
+    year: number;
+};
+
+/**
+ * WatchedQueue
+ */
+export type WatchedQueue = {
+    /**
+     * Checked
+     */
+    checked: number;
+    /**
+     * History
+     */
+    history: Array<MoveRecord>;
+    /**
+     * Message
+     */
+    message?: string | null;
+    /**
+     * Movies
+     */
+    movies: Array<WatchedMovie>;
+    /**
+     * Roots
+     */
+    roots: Array<string>;
 };
 
 export type SpaEntryGetData = {
@@ -4730,6 +4894,63 @@ export type GetTrendingStatusApiTrendingStatusGetResponses = {
 
 export type GetTrendingStatusApiTrendingStatusGetResponse = GetTrendingStatusApiTrendingStatusGetResponses[keyof GetTrendingStatusApiTrendingStatusGetResponses];
 
+export type WatchedarrQueueApiWatchedarrGetData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/watchedarr';
+};
+
+export type WatchedarrQueueApiWatchedarrGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: WatchedQueue;
+};
+
+export type WatchedarrQueueApiWatchedarrGetResponse = WatchedarrQueueApiWatchedarrGetResponses[keyof WatchedarrQueueApiWatchedarrGetResponses];
+
+export type MoveWatchedMoviesApiWatchedarrMovePostData = {
+    body: MoveRequest;
+    path?: never;
+    query?: never;
+    url: '/api/watchedarr/move';
+};
+
+export type MoveWatchedMoviesApiWatchedarrMovePostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type MoveWatchedMoviesApiWatchedarrMovePostError = MoveWatchedMoviesApiWatchedarrMovePostErrors[keyof MoveWatchedMoviesApiWatchedarrMovePostErrors];
+
+export type MoveWatchedMoviesApiWatchedarrMovePostResponses = {
+    /**
+     * Successful Response
+     */
+    200: WatchedQueue;
+};
+
+export type MoveWatchedMoviesApiWatchedarrMovePostResponse = MoveWatchedMoviesApiWatchedarrMovePostResponses[keyof MoveWatchedMoviesApiWatchedarrMovePostResponses];
+
+export type RefreshWatchedarrApiWatchedarrRefreshPostData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/watchedarr/refresh';
+};
+
+export type RefreshWatchedarrApiWatchedarrRefreshPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: WatchedQueue;
+};
+
+export type RefreshWatchedarrApiWatchedarrRefreshPostResponse = RefreshWatchedarrApiWatchedarrRefreshPostResponses[keyof RefreshWatchedarrApiWatchedarrRefreshPostResponses];
+
 export type SpaEntryBandwidthControllarrGetData = {
     body?: never;
     path?: never;
@@ -4913,6 +5134,22 @@ export type SpaEntryTrendingGetResponses = {
 };
 
 export type SpaEntryTrendingGetResponse = SpaEntryTrendingGetResponses[keyof SpaEntryTrendingGetResponses];
+
+export type SpaEntryWatchedarrGetData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/watchedarr';
+};
+
+export type SpaEntryWatchedarrGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: string;
+};
+
+export type SpaEntryWatchedarrGetResponse = SpaEntryWatchedarrGetResponses[keyof SpaEntryWatchedarrGetResponses];
 
 export type DispatchWebhookSubpathPostData = {
     body?: never;

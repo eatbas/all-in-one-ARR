@@ -56,6 +56,7 @@ from core.trakt_api import create_trakt_router
 from core.trakt_auth import cancel_device_auth, start_device_auth
 from core.trending_api import create_trending_router
 from core.trending_sync import start_trending_sync
+from core.watchedarr import Watchedarr, create_watchedarr_router
 from core.webhooks import WebhookRegistry
 
 # Location of the built frontend bundle (overridable in tests).
@@ -255,6 +256,7 @@ def _mount_frontend(app: FastAPI) -> None:
         @app.get("/deletarr", response_class=HTMLResponse)
         @app.get("/languagarr", response_class=HTMLResponse)
         @app.get("/remindarr", response_class=HTMLResponse)
+        @app.get("/watchedarr", response_class=HTMLResponse)
         @app.get("/settings", response_class=HTMLResponse)
         async def _spa_entry() -> FileResponse:
             return FileResponse(index_file)
@@ -292,6 +294,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     await _maybe_start_device_auth(ctx)
 
     await registry.load_modules(ctx.scheduler, app, ctx)
+    await ctx.scheduler.add_interval(
+        app.state.watchedarr.refresh, minutes=15, id="watchedarr", defer_first_run=True
+    )
 
     await _start_poster_churn(ctx, app.state.settings)
 
@@ -354,6 +359,8 @@ def create_app() -> FastAPI:
     app.include_router(create_languagarr_router(ctx))
     app.include_router(create_cleanarr_router(ctx))
     app.include_router(create_remindarr_router(ctx))
+    app.state.watchedarr = Watchedarr(ctx)
+    app.include_router(create_watchedarr_router(app.state.watchedarr))
     app.include_router(create_trending_router(ctx))
     app.include_router(create_dashboard_router(ctx))
     app.include_router(ctx.webhooks.router)

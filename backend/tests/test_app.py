@@ -231,6 +231,8 @@ def test_openapi_includes_frontend_api_routes(_env, monkeypatch, tmp_path) -> No
         "/api/cleanarr/status",
         "/api/cleanarr/queue",
         "/api/remindarr/status",
+        "/api/watchedarr",
+        "/api/watchedarr/move",
         "/api/remindarr/results",
         "/api/remindarr/settings",
         "/api/remindarr/tags",
@@ -262,6 +264,7 @@ def test_lifespan_serves_built_frontend(_env, monkeypatch, tmp_path) -> None:
         assert "built spa" in client.get("/cleanarr").text
         # A hard refresh on the Remindarr page is served by the SPA.
         assert "built spa" in client.get("/remindarr").text
+        assert "built spa" in client.get("/watchedarr").text
         # The Trending page's SPA route is served so a hard refresh on /trending works.
         assert "built spa" in client.get("/trending").text
         assert client.get("/api/status").status_code == 200

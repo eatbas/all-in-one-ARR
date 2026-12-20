@@ -4009,6 +4009,134 @@
         "title": "ListSummary",
         "type": "object"
       },
+      "MoveRecord": {
+        "properties": {
+          "destination": {
+            "title": "Destination",
+            "type": "string"
+          },
+          "file": {
+            "title": "File",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "plex": {
+            "anyOf": [
+              {
+                "enum": [
+                  "Waiting for Plex",
+                  "Watched",
+                  "Check Plex"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plex"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "status": {
+            "default": "Pending",
+            "enum": [
+              "Pending",
+              "Moved",
+              "Rejected",
+              "Check Radarr"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "submitted": {
+            "title": "Submitted",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "tmdb": {
+            "title": "Tmdb",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "tmdb",
+          "file",
+          "source",
+          "destination",
+          "title",
+          "submitted"
+        ],
+        "title": "MoveRecord",
+        "type": "object"
+      },
+      "MoveRequest": {
+        "properties": {
+          "confirmed": {
+            "const": true,
+            "title": "Confirmed",
+            "type": "boolean"
+          },
+          "moves": {
+            "items": {
+              "$ref": "#/components/schemas/MovieMove"
+            },
+            "maxItems": 500,
+            "minItems": 1,
+            "title": "Moves",
+            "type": "array"
+          }
+        },
+        "required": [
+          "moves",
+          "confirmed"
+        ],
+        "title": "MoveRequest",
+        "type": "object"
+      },
+      "MovieMove": {
+        "description": "The file and source identify the exact version shown at confirmation.",
+        "properties": {
+          "destination": {
+            "title": "Destination",
+            "type": "string"
+          },
+          "file": {
+            "title": "File",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "tmdb": {
+            "title": "Tmdb",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "tmdb",
+          "file",
+          "source",
+          "destination"
+        ],
+        "title": "MovieMove",
+        "type": "object"
+      },
       "RemindarrCounts": {
         "properties": {
           "series_with_unwatched": {
@@ -5405,6 +5533,125 @@
           "type"
         ],
         "title": "ValidationError",
+        "type": "object"
+      },
+      "WatchedMovie": {
+        "properties": {
+          "animation": {
+            "title": "Animation",
+            "type": "boolean"
+          },
+          "file": {
+            "title": "File",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "plays": {
+            "title": "Plays",
+            "type": "integer"
+          },
+          "quality": {
+            "title": "Quality",
+            "type": "string"
+          },
+          "related": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Related",
+            "type": "array"
+          },
+          "size": {
+            "title": "Size",
+            "type": "integer"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "tmdb": {
+            "title": "Tmdb",
+            "type": "integer"
+          },
+          "watched": {
+            "title": "Watched",
+            "type": "integer"
+          },
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "tmdb",
+          "title",
+          "year",
+          "file",
+          "size",
+          "quality",
+          "source",
+          "animation",
+          "plays",
+          "watched",
+          "related"
+        ],
+        "title": "WatchedMovie",
+        "type": "object"
+      },
+      "WatchedQueue": {
+        "properties": {
+          "checked": {
+            "title": "Checked",
+            "type": "integer"
+          },
+          "history": {
+            "items": {
+              "$ref": "#/components/schemas/MoveRecord"
+            },
+            "title": "History",
+            "type": "array"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "movies": {
+            "items": {
+              "$ref": "#/components/schemas/WatchedMovie"
+            },
+            "title": "Movies",
+            "type": "array"
+          },
+          "roots": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Roots",
+            "type": "array"
+          }
+        },
+        "required": [
+          "movies",
+          "roots",
+          "history",
+          "checked"
+        ],
+        "title": "WatchedQueue",
         "type": "object"
       }
     }
@@ -7803,6 +8050,80 @@
         ]
       }
     },
+    "/api/watchedarr": {
+      "get": {
+        "operationId": "watchedarr_queue_api_watchedarr_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WatchedQueue"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Watchedarr Queue"
+      }
+    },
+    "/api/watchedarr/move": {
+      "post": {
+        "operationId": "move_watched_movies_api_watchedarr_move_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MoveRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WatchedQueue"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Move Watched Movies"
+      }
+    },
+    "/api/watchedarr/refresh": {
+      "post": {
+        "operationId": "refresh_watchedarr_api_watchedarr_refresh_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WatchedQueue"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Refresh Watchedarr"
+      }
+    },
     "/bandwidth-controllarr": {
       "get": {
         "operationId": "_spa_entry_bandwidth_controllarr_get",
@@ -7994,6 +8315,24 @@
     "/trending": {
       "get": {
         "operationId": "_spa_entry_trending_get",
+        "responses": {
+          "200": {
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": " Spa Entry"
+      }
+    },
+    "/watchedarr": {
+      "get": {
+        "operationId": "_spa_entry_watchedarr_get",
         "responses": {
           "200": {
             "content": {

@@ -1,5 +1,6 @@
 import {
   BellIcon,
+  EyeIcon,
   BrushCleaningIcon,
   GaugeIcon,
   LanguagesIcon,
@@ -13,7 +14,7 @@ import {
 } from "lucide-react"
 
 /** The count a navigation entry can carry as a badge. */
-export type NavBadgeSource = "remindarr"
+export type NavBadgeSource = "remindarr" | "watchedarr"
 
 /** A single primary navigation entry. */
 export interface NavItem {
@@ -88,6 +89,13 @@ export const NAV_ITEMS: ReadonlyArray<NavItem> = [
     icon: BellIcon,
     description: "Unwatched episodes from your selected Sonarr tags",
     badge: "remindarr",
+  },
+  {
+    title: "Watchedarr",
+    to: "/watchedarr",
+    icon: EyeIcon,
+    description: "Organize watched movies from Radarr’s New folders",
+    badge: "watchedarr",
   },
   {
     title: "Settings",

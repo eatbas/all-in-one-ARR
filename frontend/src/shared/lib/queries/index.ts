@@ -856,3 +856,4 @@ export function useDeleteDeletarrItems(): UseMutationResult<
     },
   })
 }
+export * from "@/shared/lib/queries/watchedarr"

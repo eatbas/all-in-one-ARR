@@ -52,6 +52,10 @@ class Settings(BaseSettings):
     TRAKT_CLIENT_ID: str = ""
     TRAKT_CLIENT_SECRET: str = ""
 
+    # Only these Radarr roots supply the Watchedarr queue.
+    WATCHEDARR_MOVIES_NEW: str = "/data/media/movies/new"
+    WATCHEDARR_ANIMATIONS_NEW: str = "/data/media/movies/animations/new"
+
     # ---- Services (URL + API key; seed the store, then UI-managed) ----
     SEER_URL: str = ""
     SEER_API_KEY: str = ""

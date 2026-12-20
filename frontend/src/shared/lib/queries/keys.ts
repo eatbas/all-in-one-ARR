@@ -37,6 +37,7 @@ export const queryKeys = {
   languagarrQueue: ["languagarr", "queue"] as const,
   languagarrProfiles: ["languagarr", "profiles"] as const,
   languagarrLanguages: ["languagarr", "languages"] as const,
+  watchedarr: ["watchedarr"] as const,
   remindarrStatus: ["remindarr", "status"] as const,
   remindarrSettings: ["remindarr", "settings"] as const,
   remindarrTags: ["remindarr", "tags"] as const,

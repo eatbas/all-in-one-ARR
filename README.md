@@ -22,6 +22,8 @@ tag — that you have not watched in **Plex** yet, newest first, with an
 unwatched count on its menu entry (off by default; read-only towards Sonarr and
 Plex). It can also post newly found episodes to a **Telegram** chat (off by
 default).
+**Watchedarr** lists watched Radarr movies from Plex and lets you move them
+to an archive, a collection or another Radarr root after confirmation.
 Its **Dashboard** is a read-only statistics page for every app it manages —
 the modules plus Sonarr, Radarr, Seer, SABnzbd and qBittorrent — with headline
 figures, one card per app, disk space, 7/30/90-day trends from daily snapshots,
@@ -131,7 +133,9 @@ cp .env.example .env
 | `QBITTORRENT_URL` | – | Base URL of the qBittorrent WebUI (seeds the store; settable in the UI) |
 | `QBITTORRENT_API_KEY` | – | qBittorrent WebUI API key, requires qBittorrent ≥ 5.2.0 (seeds the store; settable in the UI) |
 | `PLEX_URL` | – | Base URL of Plex Media Server, e.g. `http://192.168.0.2:32400` (seeds the store; settable in the UI) |
-| `PLEX_TOKEN` | – | X-Plex-Token used by Remindarr; watch state is read for the account that owns it. Sent only as the `X-Plex-Token` header, never in a URL (seeds the store; settable in the UI) |
+| `PLEX_TOKEN` | – | Remindarr and Watchedarr read watch state for the account that owns this token. Sent only as the `X-Plex-Token` header, never in a URL (seeds the store; settable in the UI) |
+| `WATCHEDARR_MOVIES_NEW` | `/data/media/movies/new` | Radarr root for new movies |
+| `WATCHEDARR_ANIMATIONS_NEW` | `/data/media/movies/animations/new` | Radarr root for new animations |
 | `TELEGRAM_BOT_TOKEN` | – | Bot token (from @BotFather) used for Remindarr's Telegram notifications. Never returned to the browser or logged (seeds the store; settable in the UI) |
 | `TELEGRAM_CHAT_ID` | – | Chat the bot posts to: a numeric chat id (negative for groups) or an `@channel` username (seeds the store; settable in the UI) |
 | `SYNC_INTERVAL_MIN` | `15` | Poll interval in minutes (seeds the store; settable in the UI) |
@@ -856,6 +860,36 @@ reads from Sonarr and Plex; it never changes either.
   results once a minute, never Sonarr or Plex, and is hidden at zero, while
   disabled, or when the status request fails.
 
+### Watchedarr page
+
+**Watchedarr** shows downloaded Radarr movies watched by the owner of the
+configured Plex token. The sidebar count and the Grid and Table views share a
+queue. Use **Refresh** after watching a film or changing a library. The app also
+checks every 15 minutes.
+
+In **Settings**, connect Radarr and Plex. The two New root folders must also
+be Plex movie library locations with identical paths. Watchedarr requires an
+exact file path, a matching TMDB ID, and at least one Plex play. A missing or
+ambiguous TMDB ID keeps the file out of the queue.
+
+- **Archive** proposes the sibling `archive` folder. **Collection** replaces it
+  when a different downloaded film with the same Radarr TMDB collection ID
+  already lives in the sibling `collections` folder. The page names the match.
+- **Move to** lists accessible Radarr roots and excludes the source. For a
+  mixed selection, the smart shortcuts keep movies and animations separate.
+  Choosing an explicit folder sends every selected film there. Review the
+  paths before confirming. **Keep in New** cancels without hiding the film.
+- **History** tracks each confirmed move. Radarr moves the files. Watchedarr
+  checks the new Radarr file path, requests Plex scans of both locations and
+  checks the destination for watched status. It never marks a film watched.
+  Check Radarr or Plex directly if verification times out after 30 minutes.
+  A move into the other New folder can appear in the queue again.
+
+The app rechecks the selection and roots before sending any batch. A move
+that Radarr accepts can still fail later. Review History before retrying an
+interrupted request. Keep dashboard access restricted to trusted users who
+may view the token owner's watch history and move library files.
+
 ### Trending page
 
 The dashboard **Trending** page (left menu, directly below the Dashboard)
@@ -1271,6 +1305,9 @@ after both check jobs have passed.
   `POST /api/languagarr/run` – inspect the queue, drop pending rows, or send one
   batch of searches now (`{ status, searched, failed, resolved }`, where
   `resolved` counts rows dropped because the file no longer needed a search).
+- `GET /api/watchedarr` returns the queue, accessible roots and move history.
+- `POST /api/watchedarr/refresh` refreshes the queue immediately.
+- `POST /api/watchedarr/move` submits explicitly confirmed moves to Radarr.
 - `GET /api/remindarr/settings` / `PUT /api/remindarr/settings` – Remindarr
   settings `{ enabled, interval_minutes, tag_ids, series_picks, monitored_only,
   notify_telegram }`, where `series_picks` is `[{ tag_id, series_ids }]` (the

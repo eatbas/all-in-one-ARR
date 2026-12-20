@@ -68,7 +68,7 @@ function Sidebar({ collapsed, onToggle }: SidebarProps) {
           )}
         </Button>
       </div>
-      <nav className="flex flex-col gap-1 p-3">
+      <nav className="flex min-h-0 flex-col gap-1 overflow-y-auto p-3">
         {NAV_ITEMS.map((item) => (
           <NavLink
             key={item.to}

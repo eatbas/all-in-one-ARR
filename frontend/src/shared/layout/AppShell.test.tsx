@@ -8,6 +8,7 @@ vi.mock("@/shared/layout/Topbar", () => ({
 }))
 
 vi.mock("@/shared/lib/queries", () => ({
+  useWatchedarrBadgeCount: vi.fn(() => null),
   useRemindarrBadgeCount: vi.fn(() => null),
 }))
 

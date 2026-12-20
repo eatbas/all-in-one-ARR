@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 
 vi.mock("@/shared/lib/queries", () => ({
   // The sidebar's Remindarr badge: hidden (no count) in routing tests.
+  useWatchedarrBadgeCount: vi.fn(() => null),
   useRemindarrBadgeCount: vi.fn(() => null),
   useStatus: vi.fn(() => ({ data: undefined })),
   useActivity: vi.fn(() => ({ data: [], isLoading: false })),
