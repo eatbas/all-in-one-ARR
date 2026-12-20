@@ -12,12 +12,11 @@ export function useWatchedarr() {
     queryFn: () => request<WatchedQueue>(url),
     staleTime: 30000,
     retry: false,
-    refetchInterval: (query) =>
-      query.state.data?.history.some(
-        (h) => h.status === "Pending" || h.plex === "Waiting for Plex",
-      )
-        ? 16000
-        : 60000,
+    refetchInterval: (query) => {
+      const history = query.state.data?.history
+      if (history?.some((h) => h.status === "Pending")) return 5000
+      return history?.some((h) => h.plex === "Waiting for Plex") ? 16000 : 60000
+    },
   })
 }
 

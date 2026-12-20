@@ -304,7 +304,7 @@ class Watchedarr:
                     h.status == "Pending" or h.plex == "Waiting for Plex"
                     for h in self.cache.history
                 )
-                if time() - self.cache.checked < (15 if busy else 900):
+                if time() - self.cache.checked < (4 if busy else 900):
                     return self.cache
             self.cache = None
             conn = self.ctx.radarr.connection_fields()

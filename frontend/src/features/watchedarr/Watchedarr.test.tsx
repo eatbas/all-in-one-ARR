@@ -109,7 +109,11 @@ it("recommends related titles but allows a different accessible root after revie
   await click("Change folder")
   await click("Movies / Turkish")
   await click("Move movie")
-  await screen.findByText("Pending")
+  await screen.findByRole("button", { name: /History .*1 pending/ })
+  expect(button(/To organize/)).toHaveAttribute("aria-pressed", "true")
+  expect(screen.queryByRole("alertdialog")).toBeNull()
+  await click(/History/)
+  expect(await screen.findByText("Checking Radarr…")).toBeVisible()
   expect(sent).toEqual({
     confirmed: true,
     moves: [
@@ -146,6 +150,9 @@ it("splits mixed selections into the matching roots, including across layouts", 
   await click("Smart Collections")
   expect(dialog().getByText("/movies/animations/collections")).toBeVisible()
   await click("Move 2 titles")
+  await screen.findByRole("button", { name: /History .*2 pending/ })
+  expect(button(/To organize/)).toHaveAttribute("aria-pressed", "true")
+  expect(button("Table")).toHaveAttribute("aria-pressed", "true")
   await waitFor(() =>
     expect(sent?.moves.map((m) => m.destination)).toEqual([
       "/movies/collections",

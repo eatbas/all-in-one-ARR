@@ -65,7 +65,7 @@ function History({ items }: { items: MoveRecord[] }) {
                   "text-destructive",
               )}
             >
-              {h.status}
+              {h.status === "Pending" ? "Checking Radarr…" : h.status}
             </div>
             <div
               className={cn(
@@ -132,9 +132,8 @@ export function Watchedarr() {
             )
           else if (!result.message)
             toast.success("Sent to Radarr. Track progress in History.")
-          reset()
+          setSelected([])
           setDialog(null)
-          setHistory(true)
         } else {
           reset()
           toast.success("Watchedarr refreshed")
