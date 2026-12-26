@@ -20,6 +20,9 @@ results altogether, since nothing could be done about it.
 
 Specials (season 0) are never audited: OVAs, recaps and extras are rarely
 dubbed, so flagging them would only queue searches that cannot succeed.
+
+Each scan also gives in-scope series Sonarr's anime series type, without which
+the replacement searches cannot match absolute-numbered dual-audio releases.
 """
 
 from __future__ import annotations
@@ -68,6 +71,15 @@ NO_SEARCHABLE_EPISODES = "No searchable episodes linked to file"
 # Sonarr files specials (OVAs, recaps, extras) under season 0. They are rarely
 # dubbed, so the audit leaves them out.
 SPECIALS_SEASON = 0
+
+# Sonarr's series type for anime. With the "standard" type Sonarr searches and
+# parses by season/episode only, so absolute-numbered fansub releases (most
+# dual-audio ones, e.g. "[Group] Show - 06 (Dual Audio)") are rejected as
+# "Wrong season" or never found, and the replacement searches find nothing.
+ANIME_SERIES_TYPE = "anime"
+
+# Titles named in the series-type activity entry before it summarises the rest.
+_SERIES_TYPE_TITLES_SHOWN = 5
 
 
 class LanguagarrScopeError(ValueError):
@@ -318,6 +330,7 @@ class LanguagarrService:
         series_list = [
             series for series in await client.series() if scope.includes(series)
         ]
+        await self._align_series_types(client, series_list)
         semaphore = asyncio.Semaphore(_SCAN_CONCURRENCY)
 
         async def audit_series(
@@ -378,6 +391,52 @@ class LanguagarrService:
         state.series_scanned = len(series_list)
         state.files_scanned = files_scanned
         state.last_scan_at = _now_iso()
+
+    async def _align_series_types(
+        self, client: LanguagarrSonarrClient, series_list: list[dict[str, Any]]
+    ) -> None:
+        """Give every in-scope series Sonarr's anime series type.
+
+        Seer only picks the anime type for titles TMDB tags with its "anime"
+        keyword, and bulk imports default to "standard", so anime on the
+        in-scope profiles often carries the wrong type and the replacement
+        searches cannot match dual-audio fansub releases. The change only alters
+        how Sonarr searches and parses releases; it moves and renames nothing.
+
+        A failed update is recorded and the scan carries on: the audit itself
+        does not depend on the series type.
+        """
+        pending = [
+            series
+            for series in series_list
+            if series.get("seriesType") != ANIME_SERIES_TYPE
+            and coerce_int(series.get("id"), 0)
+        ]
+        if not pending:
+            return
+        series_ids = [coerce_int(series.get("id"), 0) for series in pending]
+        try:
+            await client.set_series_type(series_ids, ANIME_SERIES_TYPE)
+        except LanguagarrClientError as exc:
+            _log.error("Languagarr could not set the anime series type: %s", exc)
+            self._ctx.db.add_activity(
+                "Languagarr series type update failed",
+                f"Could not set {len(series_ids)} series to the anime series "
+                f"type: {exc}",
+            )
+            return
+        for series in pending:
+            series["seriesType"] = ANIME_SERIES_TYPE
+        titles = [str(series.get("title") or "Unknown") for series in pending]
+        shown = ", ".join(titles[:_SERIES_TYPE_TITLES_SHOWN])
+        hidden = len(titles) - _SERIES_TYPE_TITLES_SHOWN
+        if hidden > 0:
+            shown += f" and {hidden} more"
+        self._ctx.db.add_activity(
+            "Languagarr series type set",
+            f"Set {len(titles)} series to Sonarr's anime series type so "
+            f"absolute-numbered releases match: {shown}.",
+        )
 
     # ---- queue ----
 

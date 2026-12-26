@@ -113,6 +113,13 @@ class FakeSonarr:
             return httpx.Response(200, json=self.profiles)
         if path == "/api/v3/series":
             return httpx.Response(200, json=self.series)
+        if path == "/api/v3/series/editor":
+            if code := self._status_for("series_editor"):
+                return httpx.Response(code)
+            changed = [item for item in self.series if item["id"] in body["seriesIds"]]
+            for item in changed:
+                item["seriesType"] = body["seriesType"]
+            return httpx.Response(202, json=changed)
         if path.startswith("/api/v3/series/"):
             if code := self._status_for("series_by_id"):
                 return httpx.Response(code, json=[] if code == 200 else None)
@@ -284,6 +291,64 @@ async def test_scan_flags_only_non_compliant_in_scope_files(db, sonarr) -> None:
     assert status["running"] is False
     assert status["queue"] == {"pending": 0, "searched": 0, "failed": 0}
     assert status["settings"]["quality_profile_names"] == ["Anime"]
+
+
+async def test_scan_sets_the_anime_series_type_on_in_scope_series(db, sonarr) -> None:
+    service = _service(db)
+
+    await service.scan()
+
+    # Only the in-scope (Anime profile) series is changed, in one editor call.
+    assert sonarr.calls_to("PUT", "/api/v3/series/editor") == [
+        ("PUT", "/api/v3/series/editor", {"seriesIds": [1], "seriesType": "anime"})
+    ]
+    assert sonarr.series[0]["seriesType"] == "anime"
+    assert "seriesType" not in sonarr.series[1]
+    details = [
+        row["detail"]
+        for row in service._ctx.db.recent_activity(50)
+        if row["action"] == "Languagarr series type set"
+    ]
+    assert details == [
+        "Set 1 series to Sonarr's anime series type so absolute-numbered "
+        "releases match: Show."
+    ]
+
+    # A later scan finds nothing left to change.
+    await service.scan()
+    assert len(sonarr.calls_to("PUT", "/api/v3/series/editor")) == 1
+
+
+async def test_series_type_activity_summarises_long_lists(db, sonarr) -> None:
+    sonarr.series = [
+        {"id": index, "title": f"Show {index}", "qualityProfileId": 9}
+        for index in range(1, 8)
+    ]
+    service = _service(db)
+
+    await service.scan()
+
+    detail = next(
+        row["detail"]
+        for row in service._ctx.db.recent_activity(50)
+        if row["action"] == "Languagarr series type set"
+    )
+    assert detail.startswith("Set 7 series to Sonarr's anime series type")
+    assert detail.endswith("Show 1, Show 2, Show 3, Show 4, Show 5 and 2 more.")
+
+
+async def test_series_type_failure_is_recorded_and_the_scan_continues(
+    db, sonarr
+) -> None:
+    sonarr.fail["series_editor"] = 500
+    service = _service(db)
+
+    payload = await service.scan()
+
+    assert payload["scan"]["files_scanned"] == 6
+    assert payload["scan"]["last_error"] is None
+    assert "Languagarr series type update failed" in _activity(service)
+    assert "Languagarr scan completed" in _activity(service)
 
 
 async def test_scan_reports_singular_prune_message(db, sonarr) -> None:

@@ -73,6 +73,14 @@ class LanguagarrSonarrClient(ServarrClient):
         """Delete one episode file through Sonarr (`DELETE /api/v3/episodefile/{id}`)."""
         await self._request("DELETE", f"/api/v3/episodefile/{episode_file_id}")
 
+    async def set_series_type(self, series_ids: list[int], series_type: str) -> None:
+        """Set ``seriesType`` on ``series_ids`` with one `PUT /api/v3/series/editor`."""
+        await self._request(
+            "PUT",
+            "/api/v3/series/editor",
+            json={"seriesIds": list(series_ids), "seriesType": series_type},
+        )
+
     async def episode_search(self, episode_ids: list[int]) -> None:
         """Queue a Sonarr ``EpisodeSearch`` command for ``episode_ids``."""
         await self._request(
