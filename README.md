@@ -1024,7 +1024,7 @@ compatible local check environment. Python stays on the 3.14 line; 3.15 is a
 separate interpreter migration. npm stays at the bundled 11.21.3; npm 12 is a
 separate package-manager migration because it blocks dependency lifecycle
 scripts unless they are explicitly allowed. TypeScript stays at **6.0.3**
-because `typescript-eslint@8.76.0` requires TypeScript `>=4.8.4 <6.1.0`.
+because `typescript-eslint@8.77.0` requires TypeScript `>=4.8.4 <6.1.0`.
 Dependabot therefore ignores TypeScript major and minor updates. APScheduler
 stays at **4.0.0a6**; see Notes & limitations below. Prettier is pinned exactly
 at **3.10.3**. jsdom's XML parser chain (`saxes` and `xmlchars`) comes from
@@ -1037,14 +1037,10 @@ Python lock from the repository root with the assessed versions:
 ```bash
 .venv/bin/python -m pip install pip==26.3.1 uv==0.14.0
 .venv/bin/uv pip compile --refresh backend/pyproject.toml --all-extras --universal --prerelease explicit \
-  --upgrade-package 'fastapi==0.168.3' \
-  --upgrade-package 'starlette==1.11.2' \
-  --upgrade-package 'uvicorn==0.58.0' \
-  --upgrade-package 'prometheus-client==0.27.0' \
-  --upgrade-package 'opentelemetry-api==1.46.2' \
-  --upgrade-package 'pyyaml==6.0.5' \
-  --upgrade-package 'ruff==0.17.8' \
-  --upgrade-package 'mypy==2.5.0' \
+  --upgrade-package 'fastapi==0.169.0' \
+  --upgrade-package 'coverage==7.18.1' \
+  --upgrade-package 'pygments==2.21.1' \
+  --upgrade-package 'python-dotenv==1.2.5' \
   -o backend/requirements.lock
 ```
 

@@ -25,9 +25,9 @@ click==8.5.1
     # via uvicorn
 colorama==0.4.6 ; sys_platform == 'win32'
     # via pytest
-coverage==7.18.0
+coverage==7.18.1
     # via pytest-cov
-fastapi==0.168.3
+fastapi==0.169.0
     # via aio-arr (backend/pyproject.toml)
 h11==0.16.0
     # via
@@ -76,7 +76,7 @@ pydantic-core==2.50.5
     # via pydantic
 pydantic-settings==2.16.4
     # via aio-arr (backend/pyproject.toml)
-pygments==2.21.0
+pygments==2.21.1
     # via pytest
 pytest==9.2.0
     # via
@@ -87,7 +87,7 @@ pytest-asyncio==1.5.0
     # via aio-arr (backend/pyproject.toml)
 pytest-cov==7.1.0
     # via aio-arr (backend/pyproject.toml)
-python-dotenv==1.2.4
+python-dotenv==1.2.5
     # via
     #   pydantic-settings
     #   uvicorn

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
 import time
 from unittest.mock import AsyncMock, MagicMock
 
@@ -244,6 +245,31 @@ def test_openapi_includes_frontend_api_routes(_env, monkeypatch, tmp_path) -> No
         "/api/dashboard/history",
     ):
         assert path in schema["paths"]
+
+
+def test_every_documented_route_is_reachable_through_the_app(
+    _env, monkeypatch, tmp_path
+) -> None:
+    """A router skipped by mistake would return 404 instead of 405 for PROPFIND."""
+    ctx = _stub_ctx(authenticated=True)
+    monkeypatch.setattr(app_mod, "build_context", lambda settings: ctx)
+    monkeypatch.setattr(app_mod, "FRONTEND_DIST", tmp_path / "missing")
+
+    app = create_app()
+    client = TestClient(app)
+    try:
+        unexpected: dict[str, int] = {}
+        for path in app.openapi()["paths"]:
+            url = re.sub(r"\{[^}]+\}", "1", path)
+            response = client.request("PROPFIND", url)
+            if response.status_code != 405:
+                unexpected[path] = response.status_code
+
+        assert not unexpected
+        assert client.request("PROPFIND", "/api/does-not-exist").status_code == 404
+    finally:
+        client.close()
+        ctx.db.close()
 
 
 def test_lifespan_serves_built_frontend(_env, monkeypatch, tmp_path) -> None:
