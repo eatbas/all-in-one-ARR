@@ -1,7 +1,6 @@
 import type {
   DashboardDisk as GeneratedDashboardDisk,
   DashboardHistory as GeneratedDashboardHistory,
-  DashboardHistorySeries as GeneratedDashboardHistorySeries,
   DashboardMetric as GeneratedDashboardMetric,
   DashboardSource as GeneratedDashboardSource,
   DashboardSummary as GeneratedDashboardSummary,
@@ -25,9 +24,6 @@ export type DashboardDisk = GeneratedDashboardDisk
 
 /** Daily-snapshot trends returned by `GET /api/dashboard/history`. */
 export type DashboardHistory = GeneratedDashboardHistory
-
-/** One metric's daily points, oldest first. */
-export type DashboardHistorySeries = GeneratedDashboardHistorySeries
 
 /** Trend ranges (days) the history endpoint accepts. */
 export type DashboardRange = DashboardHistory["days"]

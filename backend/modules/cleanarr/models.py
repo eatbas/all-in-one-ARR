@@ -27,7 +27,6 @@ class QueueItem:
     queue_id: int | None
     download_id: str
     protocol: str
-    download_client: str
     title: str
     status: str
     tracked_status: str
@@ -64,7 +63,6 @@ class ArrDownloadHandling:
     completed_handling: bool | None
     redownload_failed: bool | None
     remove_failed: bool | None
-    remove_completed: bool | None
 
 
 @dataclass(frozen=True)

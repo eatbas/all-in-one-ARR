@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from core.db import Database, rows_to_dicts, utcnow_iso
+from core.db import Database, utcnow_iso
 
 _MOVIE = dict(
     trakt_id=1,
@@ -177,27 +177,6 @@ def test_get_item_missing_returns_none(db: Database) -> None:
     assert db.get_item(trakt_id=999, list_id="watchlist") is None
 
 
-def test_find_by_tmdb_and_tvdb(db: Database) -> None:
-    db.upsert_item(**_MOVIE)
-    db.upsert_item(**_SHOW)
-    assert db.find_by_tmdb(438631)["trakt_id"] == 1
-    assert db.find_by_tvdb(371980)["trakt_id"] == 2
-    assert db.find_by_tmdb(0) is None
-    assert db.find_by_tvdb(0) is None
-
-
-def test_find_all_by_tmdb_and_tvdb_span_lists(db: Database) -> None:
-    # The same title mirrored under two lists must surface both rows.
-    db.upsert_item(**{**_SHOW, "list_id": "tv"})
-    db.upsert_item(**{**_SHOW, "list_id": "anime"})
-    by_tmdb = db.find_all_by_tmdb(95396)
-    by_tvdb = db.find_all_by_tvdb(371980)
-    assert {row["list_id"] for row in by_tmdb} == {"tv", "anime"}
-    assert {row["list_id"] for row in by_tvdb} == {"tv", "anime"}
-    assert db.find_all_by_tmdb(0) == []
-    assert db.find_all_by_tvdb(0) == []
-
-
 def test_counts_by_status_zero_filled(db: Database) -> None:
     db.upsert_item(**_MOVIE)
     db.upsert_item(**_SHOW)
@@ -225,6 +204,18 @@ def test_list_items_filter_by_list_and_combined(db: Database) -> None:
     # Status and list compose.
     assert len(db.list_items(status="requested", list_id="movies")) == 1
     assert db.list_items(status="requested", list_id="tv") == []
+
+
+def test_same_title_is_stored_once_per_list(db: Database) -> None:
+    # The same title mirrored under two lists must keep one row for each list.
+    db.upsert_item(**{**_SHOW, "list_id": "tv"})
+    db.upsert_item(**{**_SHOW, "list_id": "anime"})
+    rows = db.list_items()
+    assert sorted(row["list_id"] for row in rows) == ["anime", "tv"]
+    assert [(row["trakt_id"], row["tmdb"], row["tvdb"]) for row in rows] == [
+        (2, 95396, 371980),
+        (2, 95396, 371980),
+    ]
 
 
 def test_counts_by_list(db: Database) -> None:
@@ -273,12 +264,7 @@ def test_activity_feed_newest_first(db: Database) -> None:
     assert len(feed) == 2
 
 
-def test_rows_to_dicts_and_utcnow() -> None:
-    conn = sqlite3.connect(":memory:")
-    conn.row_factory = sqlite3.Row
-    rows = conn.execute("SELECT 1 AS a, 2 AS b").fetchall()
-    assert rows_to_dicts(rows) == [{"a": 1, "b": 2}]
-    conn.close()
+def test_utcnow_iso_is_a_timestamp() -> None:
     assert "T" in utcnow_iso()
 
 

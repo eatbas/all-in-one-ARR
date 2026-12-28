@@ -45,7 +45,6 @@ class Compatibility:
     """Connected Servarr application compatibility result."""
 
     ok: bool
-    app_name: str
     version: str
     detail: str
 
@@ -163,7 +162,6 @@ class ServarrClient:
         if _normalise_app_name(app_name) != self.app:
             return Compatibility(
                 ok=False,
-                app_name=app_name,
                 version=version,
                 detail=(
                     f"Connected service is {app_name}; {self.feature_name} expected "
@@ -174,7 +172,6 @@ class ServarrClient:
         if parse_version(version) < minimum:
             return Compatibility(
                 ok=False,
-                app_name=app_name,
                 version=version,
                 detail=(
                     f"{app_name} {version} is unsupported; {self.feature_name} "
@@ -183,7 +180,6 @@ class ServarrClient:
             )
         return Compatibility(
             ok=True,
-            app_name=app_name,
             version=version,
             detail=f"Connected to {app_name} {version}",
         )

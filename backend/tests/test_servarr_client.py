@@ -77,7 +77,7 @@ async def test_compatibility_defaults_missing_status_fields() -> None:
 
     client = _client(handler)
     result = await client.compatibility()
-    assert result.app_name == "sonarr"
+    assert result.detail.startswith("sonarr 0.0.0 is unsupported")
     assert result.version == "0.0.0"
     assert result.ok is False
     assert "requires Sonarr 4+" in result.detail

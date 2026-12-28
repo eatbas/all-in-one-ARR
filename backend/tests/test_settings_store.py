@@ -324,14 +324,14 @@ def test_update_service_fields_strips_the_telegram_chat_id(tmp_path) -> None:
     assert store.service_fields("telegram")["api_key"] == ""
 
 
-def test_update_service_connection_leaves_unset_fields(tmp_path) -> None:
+def test_update_service_fields_leaves_unset_fields(tmp_path) -> None:
     store = SettingsStore(str(tmp_path / "settings.json"))
     store.load_or_seed(client_id="c", client_secret="s")
-    store.update_service_connection("sonarr", url="http://sonarr:8989", api_key="sk")
+    store.update_service_fields("sonarr", url="http://sonarr:8989", api_key="sk")
     assert store.service_connection("sonarr") == ("http://sonarr:8989", "sk")
-    store.update_service_connection("sonarr", url="http://new")  # key unchanged
+    store.update_service_fields("sonarr", url="http://new")  # key unchanged
     assert store.service_connection("sonarr") == ("http://new", "sk")
-    store.update_service_connection("sonarr", api_key="sk2")  # url unchanged
+    store.update_service_fields("sonarr", api_key="sk2")  # url unchanged
     assert store.service_connection("sonarr") == ("http://new", "sk2")
 
 

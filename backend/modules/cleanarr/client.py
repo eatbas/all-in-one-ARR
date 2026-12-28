@@ -5,8 +5,8 @@ external contracts" and its Manual verification section:
 
 * ``GET /api/v3/queue?page=&pageSize=&includeUnknownSeriesItems=true`` (Sonarr) or
   ``includeUnknownMovieItems=true`` (Radarr) → ``{totalRecords, records[]}``. Each
-  record's ``id``, ``downloadId``, ``protocol``, ``downloadClient``, ``title``,
-  ``status``, ``trackedDownloadStatus``, ``trackedDownloadState``,
+  record's ``id``, ``downloadId``, ``protocol``, ``title``, ``status``,
+  ``trackedDownloadStatus``, ``trackedDownloadState``,
   ``statusMessages[{title, messages[]}]`` and ``outputPath`` are read. The
   ``statusMessages`` shape is verified (Context7, Sonarr
   ``TrackedDownloadStatusMessage``); the other field names are **unverified**.
@@ -15,8 +15,7 @@ external contracts" and its Manual verification section:
   (**unverified** query names).
 * ``GET /api/v3/config/downloadclient`` → ``enableCompletedDownloadHandling``,
   ``autoRedownloadFailed``; ``GET /api/v3/downloadclient`` → clients with
-  ``implementation`` and ``removeFailedDownloads`` / ``removeCompletedDownloads``
-  (**unverified**).
+  ``implementation`` and ``removeFailedDownloads`` (**unverified**).
 
 Every field read is isolated here and parsed tolerantly. A record with a
 usable ``downloadId`` but no usable ``id`` is kept with ``queue_id`` ``None``:
@@ -98,7 +97,6 @@ def _queue_item(app: str, record: dict[str, Any]) -> QueueItem | None:
         queue_id=_queue_id(record.get("id")),
         download_id=download_id,
         protocol=stripped_text(record.get("protocol")).lower(),
-        download_client=stripped_text(record.get("downloadClient")),
         title=stripped_text(record.get("title")),
         status=stripped_text(record.get("status")),
         tracked_status=stripped_text(record.get("trackedDownloadStatus")).lower(),
@@ -244,9 +242,6 @@ class CleanarrArrClient(ServarrClient):
             redownload_failed=_optional_bool(config.get("autoRedownloadFailed")),
             remove_failed=_all_known(
                 [_optional_bool(c.get("removeFailedDownloads")) for c in clients]
-            ),
-            remove_completed=_all_known(
-                [_optional_bool(c.get("removeCompletedDownloads")) for c in clients]
             ),
         )
 

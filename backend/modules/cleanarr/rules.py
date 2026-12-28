@@ -50,15 +50,6 @@ def matches_any_pattern(item: QueueItem, patterns: Iterable[str]) -> bool:
     )
 
 
-def import_failure_counts(item: QueueItem, *, mode: str, patterns: list[str]) -> bool:
-    """Return whether a failed import earns a strike under the pattern mode.
-
-    In ``exclude`` mode a match exempts the item; in ``include`` mode only a
-    match earns a strike.
-    """
-    return import_failures_count((item,), mode=mode, patterns=patterns)
-
-
 def import_failures_count(
     items: Iterable[QueueItem], *, mode: str, patterns: list[str]
 ) -> bool:

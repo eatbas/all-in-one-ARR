@@ -243,11 +243,6 @@ class StubSettingsStore:
             if value is not None:
                 entry[field] = value
 
-    def update_service_connection(
-        self, name: str, *, url: str | None = None, api_key: str | None = None
-    ) -> None:
-        self.update_service_fields(name, url=url, api_key=api_key)
-
     def status_check_interval_seconds(self) -> int:
         return self._status_check_interval_seconds
 
@@ -472,7 +467,6 @@ class StubSeer:
         self.latest_request_declined = AsyncMock(return_value=False)
         self.create_request = AsyncMock(return_value=request_id)
         self.delete_request = AsyncMock(return_value=None)
-        self.discover_trending = AsyncMock(return_value=[])
         self.discover_trending_buckets = AsyncMock(
             return_value={"movie": [], "show": []}
         )

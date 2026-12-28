@@ -1,6 +1,5 @@
 import type {
   BandwidthClientRequest,
-  BandwidthClientStatsResponse,
   BandwidthDownloadItem as GeneratedBandwidthDownloadItem,
   BandwidthQueueGroup as GeneratedBandwidthQueueGroup,
   BandwidthSettingsRequest,
@@ -11,9 +10,6 @@ import { request } from "@/shared/lib/api/client"
 /** Closed download-client domain generated from the backend contract. */
 export type BandwidthClient =
   BandwidthStatusResponse["manual_paused_clients"][number]
-
-/** Statistics for one download client shown on the status page. */
-export type BandwidthClientStats = BandwidthClientStatsResponse
 
 /** Display-safe activity item with server-defaulted fields present. */
 export type BandwidthDownloadItem = Required<GeneratedBandwidthDownloadItem>

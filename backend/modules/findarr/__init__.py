@@ -8,7 +8,6 @@ from typing import TYPE_CHECKING
 from fastapi import FastAPI
 
 from core.app_metrics import observe_scheduler_job
-from core.context import SyncAlreadyRunning
 from core.logging import get_logger
 from modules.findarr import engine
 
@@ -55,9 +54,6 @@ async def setup(scheduler: SchedulerService, app: FastAPI, ctx: AppContext) -> N
     ctx.findarr_clear_history = lambda: engine.clear_history(ctx)
     ctx.findarr_run_now = _make_run_now(ctx)
     ctx.findarr_update_settings = _make_update_settings(scheduler, ctx)
-    ctx.findarr_reschedule = lambda minutes: scheduler.reschedule_interval(
-        findarr_job, minutes=minutes, id="findarr_poll"
-    )
     _log.info("findarr module ready")
 
 
@@ -87,4 +83,4 @@ def _make_update_settings(
     return update_settings
 
 
-__all__ = ["SyncAlreadyRunning", "findarr_job", "setup"]
+__all__ = ["findarr_job", "setup"]

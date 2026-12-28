@@ -6,7 +6,8 @@ import httpx
 import pytest
 import respx
 
-from modules.findarr.client import FindarrArrClient, FindarrClientError, parse_version
+from core.clients.servarr import parse_version
+from modules.findarr.client import FindarrArrClient, FindarrClientError
 from modules.findarr.models import SearchUnit
 
 

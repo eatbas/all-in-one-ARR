@@ -15,9 +15,7 @@ import type {
   DeletarrScanItem as GeneratedDeletarrScanItem,
   DeletarrSettings as GeneratedDeletarrSettings,
   DeletarrSettingsUpdate as GeneratedDeletarrSettingsUpdate,
-  DeletarrStats as GeneratedDeletarrStats,
   DeletarrStatus as GeneratedDeletarrStatus,
-  DeletarrVideoRef as GeneratedDeletarrVideoRef,
   GeneralSettingsResponse,
   Item as GeneratedItem,
   ListSummary as GeneratedListSummary,
@@ -199,20 +197,8 @@ export type DatabaseStats = DatabaseStatsResponse
 /** Media library handled by Deletarr. */
 export type DeletarrLibraryType = "movies" | "tv"
 
-/** Filesystem entry type returned by a Deletarr scan. */
-export type DeletarrItemType = "file" | "folder"
-
-/** How a Deletarr scan was produced / where a candidate came from. */
-export type DeletarrScanMode = "heuristic" | "arr"
-
-/** Protected video context for a junk item inside a movie folder. */
-export type DeletarrVideoRef = GeneratedDeletarrVideoRef
-
 /** A single Deletarr scan candidate. */
 export type DeletarrScanItem = GeneratedDeletarrScanItem
-
-/** Per-library Deletarr scan statistics. */
-export type DeletarrStats = GeneratedDeletarrStats
 
 /** Status for one configured Deletarr library. */
 export type DeletarrLibraryStatus = GeneratedDeletarrLibraryStatus

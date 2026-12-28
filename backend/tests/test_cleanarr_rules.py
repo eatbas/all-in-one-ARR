@@ -8,7 +8,6 @@ from core.settings_normalisers import DEFAULT_CLEANARR_SETTINGS
 from modules.cleanarr.models import QueueItem
 from modules.cleanarr.rules import (
     classify,
-    import_failure_counts,
     import_failures_count,
     is_blocked_file,
     is_ignored,
@@ -25,7 +24,6 @@ def _item(**overrides) -> QueueItem:
         "queue_id": 1,
         "download_id": "nzo_1",
         "protocol": "usenet",
-        "download_client": "SABnzbd",
         "title": "Show.S01E01.1080p",
         "status": "completed",
         "tracked_status": "warning",
@@ -84,14 +82,14 @@ def test_seeded_patterns_in_both_modes(
     messages: tuple[str, ...], title: str, mode: str, expected: bool
 ) -> None:
     item = _item(messages=messages, title=title)
-    assert import_failure_counts(item, mode=mode, patterns=_SEEDS) is expected
+    assert import_failures_count([item], mode=mode, patterns=_SEEDS) is expected
 
 
 def test_empty_patterns_match_nothing() -> None:
     assert matches_any_pattern(_item(), []) is False
     assert matches_any_pattern(_item(), [""]) is False
-    assert import_failure_counts(_item(), mode="exclude", patterns=[]) is True
-    assert import_failure_counts(_item(), mode="include", patterns=[]) is False
+    assert import_failures_count([_item()], mode="exclude", patterns=[]) is True
+    assert import_failures_count([_item()], mode="include", patterns=[]) is False
 
 
 def test_patterns_over_every_record_of_a_download() -> None:

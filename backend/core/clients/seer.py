@@ -255,24 +255,6 @@ class SeerClient:
             raise SeerError(f"Seer discover returned {response.status_code} for {path}")
         return response.json().get("results") or []
 
-    async def discover_trending(
-        self, *, limit: int = 20, pages: int = 1
-    ) -> list[dict[str, Any]]:
-        """Return Seer's trending feed (mixed movies and shows) as discovery rows.
-
-        People entries are dropped; each row carries its own ``media_type`` from the
-        ``mediaType`` discriminator, so the caller can filter by type. Up to
-        ``pages`` consecutive pages are fetched until ``limit`` rows are held (see
-        :meth:`_discover_pages`); ``pages=1`` is the single-page default.
-        """
-        return await self._discover_pages(
-            "discover/trending",
-            params={},
-            default_media_type=None,
-            limit=limit,
-            pages=pages,
-        )
-
     async def discover_trending_buckets(
         self, *, limit_per_media: int = 20, pages: int = 1
     ) -> dict[str, list[dict[str, Any]]]:

@@ -126,7 +126,7 @@ class AppContext:
     # refresh so the Trending page is served without per-request provider calls.
     trending_store: TrendingStore = field(default_factory=TrendingStore)
     # Re-points the trending-sync interval job; set by start_trending_sync during
-    # start-up (mirrors reschedule_sync / findarr_reschedule).
+    # start-up (mirrors reschedule_sync).
     reschedule_trending: Callable[[int], Awaitable[Any]] | None = field(default=None)
     trakt_auth: TraktAuthSession = field(default_factory=TraktAuthSession)
     sync_now: Callable[[], Awaitable[Any]] | None = field(default=None)
@@ -157,7 +157,6 @@ class AppContext:
     findarr_update_settings: Callable[..., Awaitable[dict]] | None = field(default=None)
     findarr_reset_state: Callable[[], Awaitable[dict]] | None = field(default=None)
     findarr_clear_history: Callable[[], Awaitable[dict]] | None = field(default=None)
-    findarr_reschedule: Callable[[int], Awaitable[Any]] | None = field(default=None)
     findarr_gate: SyncGate = field(default_factory=SyncGate)
     # Deletarr callables, set by the module during setup(); core routes stay
     # decoupled from filesystem-scanning implementation details.

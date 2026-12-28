@@ -21,7 +21,7 @@ def _write(path: Path, content: bytes = b"x") -> Path:
 
 
 def _manifest(
-    library_type: LibraryType, root, folders: dict[str, list[str]]
+    library_type: LibraryType, folders: dict[str, list[str]]
 ) -> LibraryManifest:
     """Build a manifest directly from on-disk paths for scanner tests."""
     managed: dict[str, ManagedFolder] = {}
@@ -39,7 +39,6 @@ def _manifest(
             )
     return LibraryManifest(
         library_type,
-        os.path.normpath(str(root)),
         available=True,
         folders=managed,
         known_folders=frozenset(known),
@@ -53,7 +52,7 @@ def test_arr_candidates_are_unchecked_and_typed(tmp_path) -> None:
     _write(movie / "extra.mkv", b"x")  # untracked video
     _write(movie / "Inception.nfo")  # sidecar junk
 
-    manifest = _manifest("movies", root, {str(movie): [str(video)]})
+    manifest = _manifest("movies", {str(movie): [str(video)]})
     scanner = MediaScanner([str(root)])
     scanner.scan_arr(manifest)
     by = {item.name: item for item in scanner.get_sorted_results()}
@@ -77,7 +76,7 @@ def test_scan_arr_flags_untracked_keeps_tracked_and_companions(tmp_path) -> None
     (root / "@eaDir").mkdir()  # ignored top-level folder — skipped
     _write(root / "Random Junk" / "r.mkv", b"r")  # orphaned folder
 
-    manifest = _manifest("movies", root, {str(movie): [str(video)]})
+    manifest = _manifest("movies", {str(movie): [str(video)]})
     scanner = MediaScanner([str(root)])
     scanner.scan_arr(manifest)
     items = {item.name: item for item in scanner.get_sorted_results()}
@@ -113,7 +112,7 @@ def test_scan_arr_keeps_manager_companion_metadata(tmp_path) -> None:
     _write(movie / f"{video_basename}.xml")
     _write(movie / "unrelated.xml")
 
-    manifest = _manifest("movies", root, {str(movie): [str(video)]})
+    manifest = _manifest("movies", {str(movie): [str(video)]})
     scanner = MediaScanner([str(root)])
     scanner.scan_arr(manifest)
     items = {item.name: item for item in scanner.get_sorted_results()}
@@ -133,7 +132,7 @@ def test_scan_arr_keeps_yts_mx_matching_metadata(tmp_path) -> None:
     _write(movie / f"{video_basename}.xml")  # matching tracked sidecar
     _write(movie / "unrelated-YTS.xml")  # unrelated metadata with YTS token
 
-    manifest = _manifest("movies", root, {str(movie): [str(video)]})
+    manifest = _manifest("movies", {str(movie): [str(video)]})
     scanner = MediaScanner([str(root)])
     scanner.scan_arr(manifest)
     items = {item.name: item for item in scanner.get_sorted_results()}
@@ -161,7 +160,6 @@ def test_scan_arr_descends_into_category_folders(tmp_path) -> None:
 
     manifest = _manifest(
         "movies",
-        root,
         {str(movie): [str(video)], str(deep): [str(deep_video)]},
     )
     scanner = MediaScanner([str(root)])
@@ -190,7 +188,7 @@ def test_scan_arr_leaves_known_fileless_folder_and_flags_loose_file(tmp_path) ->
     _write(pending / "not-yet-imported.txt")  # inside known-but-fileless folder
     _write(root / "loose.mkv", b"l")  # loose top-level file
 
-    manifest = _manifest("movies", root, {str(pending): []})
+    manifest = _manifest("movies", {str(pending): []})
     scanner = MediaScanner([str(root)])
     scanner.scan_arr(manifest)
     items = {item.name: item for item in scanner.get_sorted_results()}
@@ -222,7 +220,6 @@ def test_scan_arr_classifies_empty_and_untracked_candidates(tmp_path) -> None:
 
     manifest = _manifest(
         "movies",
-        root,
         {
             str(managed): [str(tracked)],
             str(known_empty): [],
@@ -251,7 +248,7 @@ def test_scan_arr_does_not_collapse_empty_category_container(tmp_path) -> None:
     category = root / "archive"
     category.mkdir(parents=True)
     absent_known_movie = category / "Expected Movie (2027)"
-    manifest = _manifest("movies", root, {str(absent_known_movie): []})
+    manifest = _manifest("movies", {str(absent_known_movie): []})
 
     scanner = MediaScanner([str(root)])
 
@@ -259,7 +256,7 @@ def test_scan_arr_does_not_collapse_empty_category_container(tmp_path) -> None:
 
 
 def test_scan_arr_skips_missing_root(tmp_path) -> None:
-    manifest = _manifest("movies", tmp_path / "missing", {})
+    manifest = _manifest("movies", {})
     scanner = MediaScanner([str(tmp_path / "missing")])
     assert scanner.scan_arr(manifest) == []
 
@@ -271,7 +268,7 @@ def test_scan_arr_skips_unstattable_junk_file(tmp_path, monkeypatch) -> None:
     movie = root / "M (2020)"
     video = _write(movie / "M.mkv", b"v")
     broken = _write(movie / "broken.nfo")
-    manifest = _manifest("movies", root, {str(movie): [str(video)]})
+    manifest = _manifest("movies", {str(movie): [str(video)]})
 
     real_getsize = os.path.getsize
 
@@ -296,7 +293,7 @@ def test_scan_arr_folder_videos_tolerate_unreadable_media(
     movie = root / "M (2020)"
     video = _write(movie / "M.mkv", b"v")
     _write(movie / "M.nfo")
-    manifest = _manifest("movies", root, {str(movie): [str(video)]})
+    manifest = _manifest("movies", {str(movie): [str(video)]})
 
     real_getsize = os.path.getsize
 

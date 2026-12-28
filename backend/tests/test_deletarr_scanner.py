@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 
+from modules.deletarr.models import stats_for
 from modules.deletarr.scanner import MediaScanner
 
 
@@ -18,8 +19,9 @@ def _write(path: Path, content: bytes = b"x") -> Path:
 
 def test_scanning_missing_path_returns_empty_results(tmp_path) -> None:
     scanner = MediaScanner([str(tmp_path / "missing")])
-    assert scanner.scan("movies") == []
-    assert scanner.get_stats().total_size == 0
+    results = scanner.scan("movies")
+    assert results == []
+    assert stats_for(results, is_scanning=False, scan_progress=100).total_size == 0
 
 
 def test_invalid_library_type_is_rejected() -> None:
@@ -51,8 +53,12 @@ def test_movie_scan_flags_sidecars_duplicates_and_misplaced_videos(tmp_path) -> 
     )
     assert any(item.name == "sample" and item.type == "folder" for item in results)
     assert "poster.jpg" not in reasons
-    assert scanner.get_stats().total_files == 4
-    assert scanner.get_stats().total_folders == 1
+    kinds = [item.type for item in results]
+    assert kinds.count("file") == 4
+    assert kinds.count("folder") == 1
+    stats = stats_for(results, is_scanning=False, scan_progress=100)
+    assert stats.total_files == 4
+    assert stats.total_folders == 1
 
 
 def test_movie_scan_keeps_manager_companion_metadata(tmp_path) -> None:
@@ -96,7 +102,8 @@ def test_movie_scan_keeps_yts_mx_matching_metadata(tmp_path) -> None:
     assert reasons == {
         "unrelated-YTS.xml": "Metadata file not matching video or folder"
     }
-    assert scanner.get_stats().total_files == 1
+    assert len(results) == 1
+    assert stats_for(results, is_scanning=False, scan_progress=100).total_files == 1
 
 
 def test_tv_scan_flags_non_episode_files_and_unexpected_folders(tmp_path) -> None:

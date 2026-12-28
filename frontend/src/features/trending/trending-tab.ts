@@ -1,7 +1,6 @@
 import type { TrendingSource } from "@/shared/lib/api"
 import {
   DEFAULT_TRENDING_DENSITY,
-  VALID_POSTER_DENSITIES,
   type PosterDensity,
 } from "@/shared/components/poster-grid/poster-grid-density"
 
@@ -13,15 +12,6 @@ export const TRENDING_ANIME_SOURCE_STORAGE_KEY = "aio-arr.trending.anime-source"
 
 /** localStorage key remembering the chosen posters-per-row density. */
 export const TRENDING_PER_ROW_STORAGE_KEY = "aio-arr.trending.per-row"
-
-/**
- * Selectable posters-per-row densities (large screens); the first is the
- * default and the last is the slider's maximum. Contiguous with step 1, so the
- * range doubles as the density slider's `min`/`max`. Re-exported from the shared
- * poster-grid contract so both pages use the same allow-list and Tailwind grid
- * recipes.
- */
-export const VALID_PER_ROW_VALUES = VALID_POSTER_DENSITIES
 
 export type PerRow = PosterDensity
 

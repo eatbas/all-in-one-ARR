@@ -593,7 +593,7 @@ async def start_trending_sync(ctx: AppContext) -> None:
     instantly without a provider fetch burst. The rating backfill is spawned on
     every boot — it no-ops cheaply when nothing is pending. Also exposes
     ``ctx.reschedule_trending`` so a settings change re-points the job (mirrors
-    ``reschedule_sync`` / ``findarr_reschedule``).
+    ``reschedule_sync``).
     """
     _trending_sync.ctx = ctx
     # defer_first_run: APScheduler 4's interval trigger fires immediately by

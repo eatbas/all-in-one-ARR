@@ -310,7 +310,7 @@ async def test_update_credentials_changes_target() -> None:
 
 
 @respx.mock
-async def test_discover_trending_filters_people_and_maps_status() -> None:
+async def test_discover_trending_buckets_filter_people_and_map_status() -> None:
     respx.get(f"{_BASE}/api/v1/discover/trending").mock(
         return_value=httpx.Response(
             200,
@@ -334,23 +334,27 @@ async def test_discover_trending_filters_people_and_maps_status() -> None:
             },
         )
     )
-    rows = await make_client().discover_trending(limit=10)
-    assert rows == [
-        {
-            "media_type": "movie",
-            "tmdb": 603,
-            "title": "The Matrix",
-            "year": 1999,
-            "seer_status": AVAILABLE,
-        },
-        {
-            "media_type": "show",
-            "tmdb": 1399,
-            "title": "Game of Thrones",
-            "year": 2011,
-            "seer_status": None,
-        },
-    ]
+    buckets = await make_client().discover_trending_buckets(limit_per_media=10)
+    assert buckets == {
+        "movie": [
+            {
+                "media_type": "movie",
+                "tmdb": 603,
+                "title": "The Matrix",
+                "year": 1999,
+                "seer_status": AVAILABLE,
+            },
+        ],
+        "show": [
+            {
+                "media_type": "show",
+                "tmdb": 1399,
+                "title": "Game of Thrones",
+                "year": 2011,
+                "seer_status": None,
+            },
+        ],
+    }
 
 
 @respx.mock
@@ -483,30 +487,6 @@ async def test_discover_popular_concatenates_pages_and_stops_when_empty() -> Non
     )
     rows = await make_client().discover_popular(media_type="movie", limit=40, pages=3)
     assert [row["tmdb"] for row in rows] == [1, 2]
-
-
-@respx.mock
-async def test_discover_trending_stops_on_empty_page() -> None:
-    respx.get(f"{_BASE}/api/v1/discover/trending").mock(
-        side_effect=[
-            httpx.Response(
-                200,
-                json={
-                    "results": [
-                        {
-                            "id": 1,
-                            "mediaType": "movie",
-                            "title": "A",
-                            "releaseDate": "2020-01-01",
-                        }
-                    ]
-                },
-            ),
-            httpx.Response(200, json={"results": []}),
-        ]
-    )
-    rows = await make_client().discover_trending(limit=40, pages=3)
-    assert [row["tmdb"] for row in rows] == [1]
 
 
 @respx.mock
@@ -662,7 +642,7 @@ async def test_discover_non_200_raises() -> None:
         return_value=httpx.Response(500)
     )
     with pytest.raises(SeerError):
-        await make_client().discover_trending()
+        await make_client().discover_trending_buckets()
 
 
 @respx.mock
@@ -671,7 +651,7 @@ async def test_discover_network_error_raises() -> None:
         side_effect=httpx.ConnectError("down")
     )
     with pytest.raises(SeerError):
-        await make_client().discover_trending()
+        await make_client().discover_trending_buckets()
 
 
 @pytest.mark.parametrize(

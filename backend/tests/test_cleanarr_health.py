@@ -63,7 +63,6 @@ def test_healthy_arr_has_no_warnings() -> None:
         completed_handling=True,
         redownload_failed=True,
         remove_failed=True,
-        remove_completed=False,
     )
     assert arr_warnings("sonarr", handling) == []
 
@@ -73,7 +72,6 @@ def test_arr_warning_branches() -> None:
         completed_handling=False,
         redownload_failed=False,
         remove_failed=None,
-        remove_completed=None,
     )
     warnings = arr_warnings("radarr", handling)
     assert _codes(warnings) == [

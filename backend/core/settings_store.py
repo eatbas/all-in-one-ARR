@@ -665,16 +665,6 @@ class SettingsStore(ModuleSettingsMixin):
             self._save_locked()
             self._log.info("updated %s connection", name)
 
-    def update_service_connection(
-        self, name: str, *, url: str | None = None, api_key: str | None = None
-    ) -> None:
-        """Update a service's URL/API key; ``None`` leaves a field unchanged.
-
-        Retained for the legacy URL/API-key call site; delegates to
-        :meth:`update_service_fields`.
-        """
-        self.update_service_fields(name, url=url, api_key=api_key)
-
     def masked_services(self) -> dict[str, dict[str, Any]]:
         """Return a response-safe view: ``{name: <descriptor-masked entry>}``.
 

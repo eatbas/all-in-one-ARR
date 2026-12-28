@@ -5,7 +5,6 @@ from __future__ import annotations
 from typing import Any
 
 from core.clients.servarr import ServarrClient, ServarrClientError
-from core.clients.servarr import parse_version as parse_version
 from modules.findarr.models import SearchUnit
 
 # Movie ids per `/api/v3/moviefile` request; 100 ids keep the URL well under

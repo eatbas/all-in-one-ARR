@@ -106,7 +106,6 @@ class LibraryManifest:
     """The translated keep-set for one Deletarr library."""
 
     library_type: LibraryType
-    root: str
     available: bool
     detail: str | None = None
     # Folders that contain at least one tracked media file (safe to clean inside).
@@ -160,13 +159,12 @@ async def build_movie_manifest(
     client: DeletarrArrClient, local_root: str
 ) -> LibraryManifest:
     """Build the movies manifest from Radarr's tracked movie files."""
-    root = _norm(local_root)
     try:
         movies = await client.movies()
         root_folders = await client.root_folders()
     except DeletarrArrError as exc:
         _log.info("radarr manifest unavailable: %s", exc)
-        return LibraryManifest("movies", root, available=False, detail=str(exc))
+        return LibraryManifest("movies", available=False, detail=str(exc))
 
     roots = _collect_roots(movies, root_folders)
     folders: dict[str, ManagedFolder] = {}
@@ -198,7 +196,7 @@ async def build_movie_manifest(
             )
 
     return LibraryManifest(
-        "movies", root, available=True, folders=folders, known_folders=frozenset(known)
+        "movies", available=True, folders=folders, known_folders=frozenset(known)
     )
 
 
@@ -206,13 +204,12 @@ async def build_tv_manifest(
     client: DeletarrArrClient, local_root: str
 ) -> LibraryManifest:
     """Build the TV manifest from Sonarr's tracked episode files per series."""
-    root = _norm(local_root)
     try:
         series = await client.series()
         root_folders = await client.root_folders()
     except DeletarrArrError as exc:
         _log.info("sonarr manifest unavailable: %s", exc)
-        return LibraryManifest("tv", root, available=False, detail=str(exc))
+        return LibraryManifest("tv", available=False, detail=str(exc))
 
     roots = _collect_roots(series, root_folders)
     folders: dict[str, ManagedFolder] = {}
@@ -232,7 +229,7 @@ async def build_tv_manifest(
             episode_files = await client.episode_files(int(series_id))
         except DeletarrArrError as exc:
             _log.info("sonarr episode files unavailable: %s", exc)
-            return LibraryManifest("tv", root, available=False, detail=str(exc))
+            return LibraryManifest("tv", available=False, detail=str(exc))
 
         media_paths: set[str] = set()
         basenames: set[str] = set()
@@ -253,5 +250,5 @@ async def build_tv_manifest(
             )
 
     return LibraryManifest(
-        "tv", root, available=True, folders=folders, known_folders=frozenset(known)
+        "tv", available=True, folders=folders, known_folders=frozenset(known)
     )

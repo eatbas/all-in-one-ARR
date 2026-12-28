@@ -15,10 +15,8 @@ from modules.deletarr.models import (
     ItemOrigin,
     LibraryType,
     ScanItem,
-    ScanStats,
     VideoReference,
     normalise_library_type,
-    stats_for,
 )
 from modules.deletarr.patterns import JunkPatterns
 
@@ -42,32 +40,22 @@ class MediaScanner:
     def __init__(self, media_paths: list[str]) -> None:
         self.media_paths = media_paths
         self.scan_results: list[ScanItem] = []
-        self.is_scanning = False
-        self.scan_progress = 0
 
     def scan(self, library_type: LibraryType = "movies") -> list[ScanItem]:
         """Scan configured paths for junk files using movie or TV rules."""
         selected = normalise_library_type(library_type)
-        self.is_scanning = True
         self.scan_results = []
-        self.scan_progress = 0
 
-        try:
-            for media_path in self.media_paths:
-                if not os.path.exists(media_path):
-                    _log.warning("media path does not exist: %s", media_path)
-                    continue
-                _log.info("scanning %s library: %s", selected, media_path)
-                if selected == "tv":
-                    self._scan_tv_directory(media_path)
-                else:
-                    self._scan_movie_directory(media_path)
-            self.scan_progress = 100
-            _log.info(
-                "scan complete; found %d review candidate(s)", len(self.scan_results)
-            )
-        finally:
-            self.is_scanning = False
+        for media_path in self.media_paths:
+            if not os.path.exists(media_path):
+                _log.warning("media path does not exist: %s", media_path)
+                continue
+            _log.info("scanning %s library: %s", selected, media_path)
+            if selected == "tv":
+                self._scan_tv_directory(media_path)
+            else:
+                self._scan_movie_directory(media_path)
+        _log.info("scan complete; found %d review candidate(s)", len(self.scan_results))
 
         return self.scan_results
 
@@ -333,22 +321,16 @@ class MediaScanner:
         as orphaned. Every candidate requires explicit selection by the caller.
         """
         app_label = "Radarr" if manifest.library_type == "movies" else "Sonarr"
-        self.is_scanning = True
         self.scan_results = []
-        self.scan_progress = 0
-        try:
-            for media_path in self.media_paths:
-                if not os.path.exists(media_path):
-                    _log.warning("media path does not exist: %s", media_path)
-                    continue
-                _log.info(
-                    "scanning %s library against %s", manifest.library_type, app_label
-                )
-                self._scan_with_manifest(media_path, manifest, app_label)
-            self.scan_progress = 100
-            _log.info("arr scan complete; found %d item(s)", len(self.scan_results))
-        finally:
-            self.is_scanning = False
+        for media_path in self.media_paths:
+            if not os.path.exists(media_path):
+                _log.warning("media path does not exist: %s", media_path)
+                continue
+            _log.info(
+                "scanning %s library against %s", manifest.library_type, app_label
+            )
+            self._scan_with_manifest(media_path, manifest, app_label)
+        _log.info("arr scan complete; found %d item(s)", len(self.scan_results))
         return self.scan_results
 
     def _scan_with_manifest(
@@ -713,14 +695,6 @@ class MediaScanner:
                 except OSError:
                     continue
         return total_size
-
-    def get_stats(self) -> ScanStats:
-        """Return current scan-result statistics."""
-        return stats_for(
-            self.scan_results,
-            is_scanning=self.is_scanning,
-            scan_progress=self.scan_progress,
-        )
 
     def get_sorted_results(self) -> list[ScanItem]:
         """Return scan results sorted by total junk size per folder.

@@ -7,10 +7,11 @@ from datetime import UTC, datetime, timedelta
 
 from fastapi import FastAPI
 
+from core.clients.servarr import Compatibility
 from core.db import Database
 from modules.findarr import engine, findarr_job, register_context, setup
 from modules.findarr.client import FindarrClientError
-from modules.findarr.models import Compatibility, SearchUnit
+from modules.findarr.models import SearchUnit
 from tests.conftest import StubSettingsStore, make_ctx
 
 _FUTURE = "2999-01-01T00:00:00+00:00"
@@ -33,7 +34,6 @@ class StubFindarrClient:
     async def compatibility(self) -> Compatibility:
         return Compatibility(
             ok=self.compatible,
-            app_name=self.app.capitalize(),
             version="4.0.0" if self.app == "sonarr" else "6.0.0",
             detail="ok" if self.compatible else "unsupported",
         )

@@ -6,5 +6,3 @@ export const VALID_CLEANARR_TABS = [
   "history",
   "settings",
 ] as const
-
-export type CleanarrTab = (typeof VALID_CLEANARR_TABS)[number]

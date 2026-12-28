@@ -28,7 +28,6 @@ def _record(record_id: int, download_id: str = "nzo", **overrides) -> dict:
         "id": record_id,
         "downloadId": f"{download_id}{record_id}",
         "protocol": "Usenet",
-        "downloadClient": "SABnzbd",
         "title": f"Release {record_id}",
         "status": "completed",
         "trackedDownloadStatus": "Warning",
@@ -70,7 +69,6 @@ async def test_read_queue_pages_until_total_records() -> None:
         queue_id=1,
         download_id="nzo1",
         protocol="usenet",
-        download_client="SABnzbd",
         title="Release 1",
         status="completed",
         tracked_status="warning",
@@ -297,12 +295,10 @@ async def test_download_handling_reads_config_and_sab_clients() -> None:
                 {
                     "implementation": "Sabnzbd",
                     "removeFailedDownloads": True,
-                    "removeCompletedDownloads": True,
                 },
                 {
                     "implementation": "Sabnzbd",
                     "removeFailedDownloads": False,
-                    "removeCompletedDownloads": "yes",
                 },
                 {"implementation": "QBittorrent", "removeFailedDownloads": False},
             ],
@@ -312,7 +308,6 @@ async def test_download_handling_reads_config_and_sab_clients() -> None:
         completed_handling=True,
         redownload_failed=False,
         remove_failed=False,
-        remove_completed=True,
     )
 
 
@@ -328,7 +323,6 @@ async def test_download_handling_unknown_when_fields_are_missing() -> None:
         completed_handling=None,
         redownload_failed=None,
         remove_failed=None,
-        remove_completed=None,
     )
 
 
@@ -338,7 +332,6 @@ async def test_read_queue_strips_text_fields_and_ignores_non_strings() -> None:
         1,
         downloadId="  nzo1 ",
         protocol=" Usenet ",
-        downloadClient=" SABnzbd ",
         title="  Release  One ",
         status=5,
         trackedDownloadStatus=" Warning ",
@@ -356,7 +349,6 @@ async def test_read_queue_strips_text_fields_and_ignores_non_strings() -> None:
             queue_id=1,
             download_id="nzo1",
             protocol="usenet",
-            download_client="SABnzbd",
             title="Release  One",
             status="",
             tracked_status="warning",
@@ -381,10 +373,10 @@ async def test_download_handling_matches_padded_sab_implementation_only() -> Non
                 {
                     "implementation": "  SABnzbd ",
                     "removeFailedDownloads": True,
-                    "removeCompletedDownloads": False,
                 },
                 {"implementation": 42, "removeFailedDownloads": False},
-                {"implementation": None, "removeCompletedDownloads": True},
+                {"implementation": None, "removeFailedDownloads": False},
+                {"implementation": "Sabnzbd", "removeFailedDownloads": "yes"},
             ],
         )
     )
@@ -392,5 +384,4 @@ async def test_download_handling_matches_padded_sab_implementation_only() -> Non
         completed_handling=None,
         redownload_failed=None,
         remove_failed=True,
-        remove_completed=False,
     )

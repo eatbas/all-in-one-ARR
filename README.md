@@ -1129,9 +1129,8 @@ created under Local development): the backend uses PEP 758 unparenthesised
 reject at collection time with `SyntaxError: multiple exception types must be
 parenthesized`.
 
-Coverage spans Trakt list parsing, the TMDB/TVDB reverse mapping, and the Trakt
-removal paths — sync availability-driven, manual, and reconcile — with mocked HTTP
-clients.
+Coverage spans Trakt list parsing and the Trakt removal paths — sync
+availability-driven, manual, and reconcile — with mocked HTTP clients.
 
 The React frontend also has **100% test coverage** (Vitest + React Testing
 Library on jsdom), enforced via a `thresholds: { 100: true }` gate in

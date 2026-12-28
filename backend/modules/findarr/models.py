@@ -4,8 +4,6 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from core.clients.servarr import Compatibility as Compatibility
-
 APP_NAMES = ("sonarr", "radarr")
 MODES = ("missing", "upgrade")
 
@@ -14,7 +12,6 @@ MODES = ("missing", "upgrade")
 # ``seasons`` issues one season-pack search per (series, season), and ``shows``
 # issues one search per series. Radarr has no season/show concept, so it always
 # uses the movie command regardless of these settings.
-SEARCH_MODES = ("episodes", "seasons", "shows")
 SONARR_COMMANDS = {
     "episodes": "EpisodeSearch",
     "seasons": "SeasonSearch",

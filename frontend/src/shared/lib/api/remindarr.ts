@@ -1,6 +1,4 @@
 import type {
-  RemindarrCounts as GeneratedRemindarrCounts,
-  RemindarrEpisode as GeneratedRemindarrEpisode,
   RemindarrResults as GeneratedRemindarrResults,
   RemindarrRunResult as GeneratedRemindarrRunResult,
   RemindarrSeriesGroup as GeneratedRemindarrSeriesGroup,
@@ -33,14 +31,8 @@ export type RemindarrSeriesPick = GeneratedRemindarrSeriesPick
 /** A Sonarr series with all of its tag ids (`GET /api/remindarr/series`). */
 export type RemindarrSeriesOption = GeneratedRemindarrSeriesOption
 
-/** Stored unwatched-episode and series counts. */
-export type RemindarrCounts = GeneratedRemindarrCounts
-
 /** Settings, run state and stored counts (`GET /api/remindarr/status`). */
 export type RemindarrStatus = GeneratedRemindarrStatus
-
-/** One downloaded episode the Plex token owner has not watched. */
-export type RemindarrEpisode = GeneratedRemindarrEpisode
 
 /** One series and its unwatched episodes, newest aired first. */
 export type RemindarrSeriesGroup = GeneratedRemindarrSeriesGroup
