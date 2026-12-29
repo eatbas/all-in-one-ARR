@@ -184,10 +184,6 @@ async def test_fetch_rating_non_json_is_a_retryable_failure() -> None:
     assert await OmdbClient(api_key="x").fetch_rating(imdb_id="tt1") is None
 
 
-async def test_aclose() -> None:
-    await OmdbClient(api_key="x").aclose()
-
-
 # ---- API-key rotation ----
 
 

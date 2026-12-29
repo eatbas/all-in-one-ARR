@@ -197,15 +197,6 @@ describe("Trending", () => {
     )
   })
 
-  it("switches to the Seer tab", async () => {
-    const user = userEvent.setup()
-    render(<Trending />)
-    await user.click(screen.getByRole("tab", { name: "Seer" }))
-    expect(useTrending).toHaveBeenLastCalledWith(
-      expect.objectContaining({ source: "seer" }),
-    )
-  })
-
   it("opens the Anime tab on AniList shows by default and persists the tab", async () => {
     const user = userEvent.setup()
     render(<Trending />)

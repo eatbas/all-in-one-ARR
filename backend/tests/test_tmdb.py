@@ -760,7 +760,3 @@ async def test_fetch_external_ids_network_error_returns_none() -> None:
         )
         is None
     )
-
-
-async def test_aclose() -> None:
-    await TmdbClient(api_key="x").aclose()

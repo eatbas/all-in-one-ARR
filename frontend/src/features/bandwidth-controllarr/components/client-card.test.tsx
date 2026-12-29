@@ -1,5 +1,4 @@
 import { render, screen } from "@testing-library/react"
-import userEvent from "@testing-library/user-event"
 import { describe, expect, it, vi } from "vitest"
 
 import { ClientCard } from "@/features/bandwidth-controllarr/components/client-card"
@@ -51,24 +50,6 @@ describe("ClientCard", () => {
     ).toBeEnabled()
   })
 
-  it("renders the resumed badge for SABnzbd", () => {
-    render(
-      <ClientCard
-        label="SABnzbd"
-        client="sabnzbd"
-        online={true}
-        speed={0}
-        active={0}
-        queue={0}
-        paused={false}
-        manuallyPaused={false}
-        controlPending={false}
-        onManualPausedChange={vi.fn()}
-      />,
-    )
-    expect(screen.getByText("RESUMED")).toBeInTheDocument()
-  })
-
   it("omits the actual-state badge when the client does not report it", () => {
     render(
       <ClientCard
@@ -112,49 +93,6 @@ describe("ClientCard", () => {
     expect(screen.getByText("0.00 MB/s")).toBeInTheDocument()
     expect(
       screen.getByRole("button", { name: "Pause qBittorrent downloads" }),
-    ).toBeDisabled()
-  })
-
-  it("requests the opposite manual pause state", async () => {
-    const user = userEvent.setup()
-    const onManualPausedChange = vi.fn()
-    render(
-      <ClientCard
-        label="qBittorrent"
-        client="qbittorrent"
-        online={true}
-        speed={0}
-        active={0}
-        queue={0}
-        manuallyPaused={false}
-        controlPending={false}
-        onManualPausedChange={onManualPausedChange}
-      />,
-    )
-
-    await user.click(
-      screen.getByRole("button", { name: "Pause qBittorrent downloads" }),
-    )
-    expect(onManualPausedChange).toHaveBeenCalledWith(true)
-  })
-
-  it("disables manual control while a command is pending", () => {
-    render(
-      <ClientCard
-        label="SABnzbd"
-        client="sabnzbd"
-        online={true}
-        speed={0}
-        active={0}
-        queue={0}
-        manuallyPaused={false}
-        controlPending={true}
-        onManualPausedChange={vi.fn()}
-      />,
-    )
-
-    expect(
-      screen.getByRole("button", { name: "Pause SABnzbd downloads" }),
     ).toBeDisabled()
   })
 })

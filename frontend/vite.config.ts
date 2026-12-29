@@ -33,6 +33,10 @@ export default defineConfig({
     setupFiles: ["./src/shared/test/setup.ts"],
     clearMocks: true,
     restoreMocks: true,
+    // Vitest's default of 5 s suits an idle machine. Rendering a whole page is
+    // CPU work: the slowest test needs about 3 s here and took over 7 s on a
+    // busy machine. A test that is stopped keeps clicking and breaks the next.
+    testTimeout: 15_000,
     coverage: {
       provider: "v8",
       reporter: ["text", "html", "lcov"],

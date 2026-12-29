@@ -464,13 +464,6 @@ describe("Lists page", () => {
     ).not.toBeInTheDocument()
   })
 
-  it("exposes the density control as a labelled slider", () => {
-    render(<Lists />)
-    expect(
-      screen.getByRole("slider", { name: "Posters per row" }),
-    ).toBeInTheDocument()
-  })
-
   it("defaults to the ListSyncarr density of 8", async () => {
     const user = userEvent.setup()
     render(<Lists />)

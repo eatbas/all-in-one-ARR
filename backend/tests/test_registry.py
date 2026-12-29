@@ -11,10 +11,6 @@ from core import registry
 from tests.conftest import make_ctx
 
 
-def test_discover_includes_list_syncarr() -> None:
-    assert "list_syncarr" in registry.discover_module_names()
-
-
 async def test_load_real_list_syncarr(db) -> None:
     scheduler = AsyncMock()
     ctx = make_ctx(db=db)

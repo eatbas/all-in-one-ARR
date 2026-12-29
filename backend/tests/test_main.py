@@ -11,6 +11,9 @@ def test_main_exposes_app(monkeypatch, tmp_path) -> None:
     monkeypatch.setenv("SEER_API_KEY", "key")
     monkeypatch.setenv("DB_PATH", str(tmp_path / "db.sqlite"))
     monkeypatch.setenv("TOKEN_STORE_PATH", str(tmp_path / "tok.json"))
+    monkeypatch.setenv("SETTINGS_STORE_PATH", str(tmp_path / "settings.json"))
+    monkeypatch.setenv("POSTER_CACHE_PATH", str(tmp_path / "posters"))
+    monkeypatch.setenv("ANIME_IDS_PATH", str(tmp_path / "anime_ids.json"))
 
     import main
 

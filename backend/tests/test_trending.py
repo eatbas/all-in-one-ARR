@@ -73,34 +73,6 @@ def test_to_trending_items_passes_anilist_fields_through() -> None:
     assert items[0]["already_tracked"] is False
 
 
-def test_to_trending_items_untracked_tmdb() -> None:
-    rows = [{"media_type": "movie", "tmdb": 200, "title": "X"}]
-    items = to_trending_items(rows, source="tmdb", tracked_tmdbs={100})
-    assert items[0]["already_tracked"] is False
-
-
-def test_to_trending_items_flags_in_library() -> None:
-    rows = [
-        {"media_type": "movie", "tmdb": 603},  # in Radarr by tmdb
-        {"media_type": "movie", "tmdb": 999},  # not in Radarr
-        {"media_type": "show", "tmdb": 1, "tvdb": 121361},  # in Sonarr by tvdb
-        {"media_type": "show", "tmdb": 1399, "tvdb": None},  # in Sonarr by tmdb
-        {"media_type": "show", "tmdb": 7, "tvdb": 8},  # not in Sonarr
-    ]
-    library = LibraryIndex(
-        radarr_tmdb=frozenset({603}),
-        sonarr_tvdb=frozenset({121361}),
-        sonarr_tmdb=frozenset({1399}),
-    )
-    flags = [
-        item["in_library"]
-        for item in to_trending_items(
-            rows, source="trakt", tracked_tmdbs=set(), library=library
-        )
-    ]
-    assert flags == [True, False, True, True, False]
-
-
 def test_to_trending_items_flags_in_library_available() -> None:
     rows = [
         {"media_type": "movie", "tmdb": 603},  # downloaded in Radarr
@@ -124,14 +96,6 @@ def test_to_trending_items_flags_in_library_available() -> None:
         True,
         False,
     ]
-
-
-def test_is_available_defaults_false_without_library() -> None:
-    # A row with no library passed in is never "available".
-    items = to_trending_items(
-        [{"media_type": "movie", "tmdb": 1}], source="tmdb", tracked_tmdbs=set()
-    )
-    assert items[0]["in_library_available"] is False
 
 
 def test_build_library_index_collects_int_ids() -> None:

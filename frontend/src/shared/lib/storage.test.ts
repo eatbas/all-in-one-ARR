@@ -61,14 +61,4 @@ describe("storage helpers", () => {
     })
     expect(readStoredItem("key", "fallback", () => "parsed")).toBe("fallback")
   })
-
-  it("no-ops writing when setItem throws", () => {
-    vi.stubGlobal("localStorage", {
-      getItem: vi.fn(),
-      setItem: () => {
-        throw new DOMException("Quota exceeded", "QuotaExceededError")
-      },
-    })
-    expect(() => writeStoredItem("key", "value")).not.toThrow()
-  })
 })

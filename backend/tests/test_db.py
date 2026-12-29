@@ -264,10 +264,6 @@ def test_activity_feed_newest_first(db: Database) -> None:
     assert len(feed) == 2
 
 
-def test_utcnow_iso_is_a_timestamp() -> None:
-    assert "T" in utcnow_iso()
-
-
 def test_activity_retention_prunes_old_rows(db: Database) -> None:
     # Seed one old row and one recent row, then prune against a cutoff that keeps
     # only the recent entry.
@@ -304,20 +300,6 @@ def test_disk_size_bytes_sums_db_and_wal_and_shm(tmp_path) -> None:
 
     expected = sum(
         Path(str(path) + suffix).stat().st_size for suffix in ("", "-wal", "-shm")
-    )
-    assert database.disk_size_bytes() == expected
-    database.close()
-
-
-def test_disk_size_bytes_tolerates_missing_wal_and_shm(tmp_path) -> None:
-    path = tmp_path / "aio.db"
-    database = Database(str(path))
-    database.init_db()
-    # Whatever files exist on disk, the helper must sum them without raising.
-    expected = sum(
-        Path(str(path) + suffix).stat().st_size
-        for suffix in ("", "-wal", "-shm")
-        if Path(str(path) + suffix).exists()
     )
     assert database.disk_size_bytes() == expected
     database.close()

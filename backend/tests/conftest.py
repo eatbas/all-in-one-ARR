@@ -4,13 +4,14 @@ from __future__ import annotations
 
 import copy
 import logging
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
-from typing import Any
-from unittest.mock import AsyncMock, MagicMock
+from typing import Any, ClassVar
+from unittest.mock import AsyncMock, MagicMock, Mock
 
 import httpx
 import pytest
+from fastapi.dependencies import models as fastapi_models
 
 from core.clients.tmdb import TmdbClient
 from core.context import AppContext
@@ -34,6 +35,21 @@ def db() -> Database:
     database.init_db()
     yield database
     database.close()
+
+
+@pytest.fixture(autouse=True)
+def _release_routes() -> Iterator[None]:
+    """Make FastAPI forget a test's route functions when the test ends.
+
+    FastAPI remembers up to 4,096 route functions per process, and each test
+    route holds its context. Without this, every context stays in memory until
+    the run ends, and each garbage collection takes longer.
+    """
+    yield
+    for helper in vars(fastapi_models).values():
+        clear = getattr(helper, "cache_clear", None)
+        if callable(clear):
+            clear()
 
 
 # A recognisable fake v3 key: tests assert it never reaches a log line.
@@ -73,21 +89,35 @@ def capture_logger(
         logger.removeHandler(caplog.handler)
 
 
-class StubTrakt:
+class _LazyMocks:
+    """Base of the stubs: builds each mock of ``_mocks`` when it is first used.
+
+    A context holds a dozen stubs with about 160 mocks, and a test uses a few
+    of them. Building all of them took half of the suite's test time.
+    """
+
+    _mocks: ClassVar[dict[str, Callable[[], Mock]]] = {}
+
+    def __getattr__(self, name: str) -> Any:
+        build = self._mocks.get(name)
+        if build is None:
+            raise AttributeError(f"{type(self).__name__} has no attribute {name!r}")
+        # setdefault is atomic: two threads that ask at once get the same mock.
+        return self.__dict__.setdefault(name, build())
+
+
+class StubTrakt(_LazyMocks):
     """Minimal stand-in for :class:`TraktClient`."""
 
-    def __init__(self, *, items: list[dict] | None = None, authenticated: bool = True):
-        self._items = items or []
-        self._authenticated = authenticated
-        self.read_list_items = AsyncMock(return_value=self._items)
-        self.remove_items = AsyncMock(return_value={"ok": True})
-        self.add_items = AsyncMock(return_value={"added": {"movies": 1}})
-        self.lookup_ids = AsyncMock(return_value={"trakt": 500, "tmdb": 100})
-        self.get_trending = AsyncMock(return_value=[])
-        self.get_popular = AsyncMock(return_value=[])
-        self.search = AsyncMock(return_value=[])
-        self.update_credentials = MagicMock()
-        self.request_device_code = AsyncMock(
+    _mocks = {
+        "remove_items": lambda: AsyncMock(return_value={"ok": True}),
+        "add_items": lambda: AsyncMock(return_value={"added": {"movies": 1}}),
+        "lookup_ids": lambda: AsyncMock(return_value={"trakt": 500, "tmdb": 100}),
+        "get_trending": lambda: AsyncMock(return_value=[]),
+        "get_popular": lambda: AsyncMock(return_value=[]),
+        "search": lambda: AsyncMock(return_value=[]),
+        "update_credentials": MagicMock,
+        "request_device_code": lambda: AsyncMock(
             return_value={
                 "user_code": "ABCD-1234",
                 "verification_url": "https://trakt.tv/activate",
@@ -95,21 +125,27 @@ class StubTrakt:
                 "interval": 0,
                 "expires_in": 600,
             }
-        )
-        self.poll_for_token = AsyncMock(return_value=True)
-        self.get_user_lists = AsyncMock(return_value=[])
-        self.get_list_summary = AsyncMock(
+        ),
+        "poll_for_token": lambda: AsyncMock(return_value=True),
+        "get_user_lists": lambda: AsyncMock(return_value=[]),
+        "get_list_summary": lambda: AsyncMock(
             return_value={
                 "name": "My List",
                 "slug": "my-list",
                 "owner_user": "me",
                 "item_count": 3,
             }
-        )
-        self.test_connection = AsyncMock(
+        ),
+        "test_connection": lambda: AsyncMock(
             return_value={"ok": True, "detail": "Connected as me", "username": "me"}
-        )
-        self.aclose = AsyncMock()
+        ),
+        "aclose": AsyncMock,
+    }
+
+    def __init__(self, *, items: list[dict] | None = None, authenticated: bool = True):
+        self._items = items or []
+        self._authenticated = authenticated
+        self.read_list_items = AsyncMock(return_value=self._items)
 
     def is_authenticated(self) -> bool:
         return self._authenticated
@@ -452,8 +488,25 @@ class StubSettingsStore:
         }
 
 
-class StubSeer:
+class StubSeer(_LazyMocks):
     """Minimal stand-in for :class:`SeerClient`."""
+
+    _mocks = {
+        "latest_request_declined": lambda: AsyncMock(return_value=False),
+        "delete_request": lambda: AsyncMock(return_value=None),
+        "discover_trending_buckets": lambda: AsyncMock(
+            return_value={"movie": [], "show": []}
+        ),
+        "discover_popular": lambda: AsyncMock(return_value=[]),
+        "discover_animation": lambda: AsyncMock(return_value=[]),
+        "search": lambda: AsyncMock(return_value=[]),
+        "search_animation": lambda: AsyncMock(return_value=[]),
+        "update_credentials": MagicMock,
+        "test_connection": lambda: AsyncMock(
+            return_value={"ok": True, "detail": "Connected"}
+        ),
+        "aclose": AsyncMock,
+    }
 
     def __init__(
         self,
@@ -464,34 +517,21 @@ class StubSeer:
     ):
         self.get_status = AsyncMock(return_value=status)
         self.get_request_ids = AsyncMock(return_value=request_ids or [])
-        self.latest_request_declined = AsyncMock(return_value=False)
         self.create_request = AsyncMock(return_value=request_id)
-        self.delete_request = AsyncMock(return_value=None)
-        self.discover_trending_buckets = AsyncMock(
-            return_value={"movie": [], "show": []}
-        )
-        self.discover_popular = AsyncMock(return_value=[])
-        self.discover_animation = AsyncMock(return_value=[])
-        self.search = AsyncMock(return_value=[])
-        self.search_animation = AsyncMock(return_value=[])
-        self.update_credentials = MagicMock()
-        self.test_connection = AsyncMock(
-            return_value={"ok": True, "detail": "Connected"}
-        )
-        self.aclose = AsyncMock()
 
 
-class StubArr:
+class StubArr(_LazyMocks):
     """Minimal stand-in for :class:`ArrClient` (Sonarr/Radarr)."""
 
-    def __init__(self) -> None:
-        self.update_credentials = MagicMock()
-        self.test_connection = AsyncMock(
+    _mocks = {
+        "update_credentials": MagicMock,
+        "test_connection": lambda: AsyncMock(
             return_value={"ok": True, "detail": "Connected"}
-        )
+        ),
         # Trending in-library matching lists the Arr library; default to empty.
-        self.library_items = AsyncMock(return_value=[])
-        self.aclose = AsyncMock()
+        "library_items": lambda: AsyncMock(return_value=[]),
+        "aclose": AsyncMock,
+    }
 
     def connection_fields(self) -> dict[str, str]:
         return {"base_url": "http://arr", "api_key": "key"}
@@ -547,7 +587,7 @@ class FakeDeletarrArr:
         self.closed = True
 
 
-class StubService:
+class StubService(_LazyMocks):
     """Minimal stand-in for the simple connection-test clients.
 
     Covers TMDB/OMDb/SABnzbd/qBittorrent/Plex, which share the
@@ -556,44 +596,45 @@ class StubService:
     the generic stub when they do not care about specific client behaviour.
     """
 
-    def __init__(self) -> None:
-        self.update_credentials = MagicMock()
-        self.test_connection = AsyncMock(
+    _mocks = {
+        "update_credentials": MagicMock,
+        "test_connection": lambda: AsyncMock(
             return_value={"ok": True, "detail": "Connected"}
-        )
+        ),
         # TMDB trending/discovery/search + external-id resolution (Trending
         # feature); OMDb rating overlay. Harmless extra attributes on the other
         # simple-service stubs. get_trending/get_popular/search also cover the
         # AniList client's contract.
-        self.get_trending = AsyncMock(return_value=[])
-        self.get_popular = AsyncMock(return_value=[])
-        self.get_anime_trending = AsyncMock(return_value=[])
-        self.get_anime_popular = AsyncMock(return_value=[])
-        self.get_animation_trending = AsyncMock(return_value=[])
-        self.get_animation_popular = AsyncMock(return_value=[])
-        self.search = AsyncMock(return_value=[])
-        self.search_anime = AsyncMock(return_value=[])
-        self.search_animation = AsyncMock(return_value=[])
-        self.fetch_external_ids = AsyncMock(return_value=None)
-        self.fetch_rating = AsyncMock(
+        "get_trending": lambda: AsyncMock(return_value=[]),
+        "get_popular": lambda: AsyncMock(return_value=[]),
+        "get_anime_trending": lambda: AsyncMock(return_value=[]),
+        "get_anime_popular": lambda: AsyncMock(return_value=[]),
+        "get_animation_trending": lambda: AsyncMock(return_value=[]),
+        "get_animation_popular": lambda: AsyncMock(return_value=[]),
+        "search": lambda: AsyncMock(return_value=[]),
+        "search_anime": lambda: AsyncMock(return_value=[]),
+        "search_animation": lambda: AsyncMock(return_value=[]),
+        "fetch_external_ids": lambda: AsyncMock(return_value=None),
+        "fetch_rating": lambda: AsyncMock(
             return_value={"imdb_rating": None, "imdb_votes": None}
-        )
-        self.key_count = MagicMock(return_value=1)
-        self.get_stats = AsyncMock(
+        ),
+        "key_count": lambda: MagicMock(return_value=1),
+        "get_stats": lambda: AsyncMock(
             return_value={
                 "online": True,
                 "speed_mbps": 0,
                 "active_downloads": 0,
                 "queue_size": 0,
             }
-        )
-        self.pause = AsyncMock(return_value=True)
-        self.resume = AsyncMock(return_value=True)
-        self.set_speed_limit = AsyncMock(return_value=True)
-        self.aclose = AsyncMock()
+        ),
+        "pause": lambda: AsyncMock(return_value=True),
+        "resume": lambda: AsyncMock(return_value=True),
+        "set_speed_limit": lambda: AsyncMock(return_value=True),
+        "aclose": AsyncMock,
+    }
 
 
-class StubTelegram:
+class StubTelegram(_LazyMocks):
     """Stand-in for :class:`core.clients.telegram.TelegramClient`.
 
     Records every message passed to ``send_message`` in ``sent``; set
@@ -601,18 +642,21 @@ class StubTelegram:
     ``status_probe`` never sends, mirroring the real client.
     """
 
+    _mocks = {
+        "update_credentials": MagicMock,
+        "status_probe": lambda: AsyncMock(
+            return_value={"ok": True, "detail": "Connected to Telegram bot @bot"}
+        ),
+        "test_connection": lambda: AsyncMock(
+            return_value={"ok": True, "detail": "Test message sent to chat 42."}
+        ),
+        "aclose": AsyncMock,
+    }
+
     def __init__(self, *, configured: bool = True) -> None:
         self.configured = configured
         self.sent: list[str] = []
         self.fail_with: Exception | None = None
-        self.update_credentials = MagicMock()
-        self.status_probe = AsyncMock(
-            return_value={"ok": True, "detail": "Connected to Telegram bot @bot"}
-        )
-        self.test_connection = AsyncMock(
-            return_value={"ok": True, "detail": "Test message sent to chat 42."}
-        )
-        self.aclose = AsyncMock()
 
     async def send_message(self, text: str) -> None:
         if self.fail_with is not None:
@@ -620,21 +664,24 @@ class StubTelegram:
         self.sent.append(text)
 
 
-class StubAnimeIds:
+async def _passthrough(rows: list[dict]) -> list[dict]:
+    """Return the trending rows unchanged."""
+    return rows
+
+
+class StubAnimeIds(_LazyMocks):
     """Pass-through stand-in for :class:`core.anime_ids.AnimeIdMap`.
 
     ``enrich`` returns the rows untouched, so trending tests exercise the
     dispatch wiring without any mapping file or download.
     """
 
-    def __init__(self) -> None:
-        async def _passthrough(rows: list[dict]) -> list[dict]:
-            return rows
-
-        self.enrich = AsyncMock(side_effect=_passthrough)
-        self.ensure_fresh = AsyncMock()
-        self.update_refresh_days = MagicMock()
-        self.aclose = AsyncMock()
+    _mocks = {
+        "enrich": lambda: AsyncMock(side_effect=_passthrough),
+        "ensure_fresh": AsyncMock,
+        "update_refresh_days": MagicMock,
+        "aclose": AsyncMock,
+    }
 
 
 def make_ctx(

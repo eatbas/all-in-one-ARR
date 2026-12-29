@@ -48,6 +48,17 @@ class _StubPosterCache:
         self.get_poster = AsyncMock(return_value=None)
 
 
+@pytest.fixture
+def today(monkeypatch) -> str:
+    """Return today's UTC day and make the backfill book its requests on it.
+
+    Without this, a run that passes midnight UTC sees two different days.
+    """
+    now = utcnow_iso()
+    monkeypatch.setattr(trending_sync, "utcnow_iso", lambda: now)
+    return now[:10]
+
+
 async def test_refresh_fills_every_feed_and_stamps_sync(db) -> None:
     ctx = make_ctx(db=db)
     ctx.trakt.get_trending.return_value = [_row(1)]
@@ -608,7 +619,7 @@ def test_rating_targets_groups_mixed_imdb_and_alias() -> None:
     assert targets["tt99"].aliases == {"tt99"}
 
 
-async def test_backfill_fetches_missing_and_stores_ratings(db) -> None:
+async def test_backfill_fetches_missing_and_stores_ratings(db, today) -> None:
     ctx = make_ctx(db=db)
     ctx.omdb.fetch_rating.return_value = {"imdb_rating": 8.6, "imdb_votes": 100}
     _feed(ctx, [{"media_type": "movie", "tmdb": 1, "imdb": "tt1"}])
@@ -618,7 +629,7 @@ async def test_backfill_fetches_missing_and_stores_ratings(db) -> None:
     stored = db.trending_ratings_get_many(["tt1"])["tt1"]
     assert stored["imdb_rating"] == 8.6
     assert stored["imdb_votes"] == 100
-    assert db.omdb_usage_count(utcnow_iso()[:10]) == 1
+    assert db.omdb_usage_count(today) == 1
 
 
 async def test_backfill_resolves_alias_and_stores_both_keys(db) -> None:
@@ -694,14 +705,14 @@ async def test_backfill_skips_fresh_and_refetches_stale_entries(db) -> None:
     assert db.trending_ratings_get_many(["tt-fresh"])["tt-fresh"]["imdb_rating"] == 8.0
 
 
-async def test_backfill_respects_remaining_daily_budget(db) -> None:
+async def test_backfill_respects_remaining_daily_budget(db, today) -> None:
     # Two pending titles but budget for one: the second waits for the next run.
     from tests.conftest import StubSettingsStore
 
     ctx = make_ctx(
         db=db, settings_store=StubSettingsStore(omdb_daily_budget_per_key=100)
     )
-    db.omdb_usage_add(utcnow_iso()[:10], 99)  # one request left today
+    db.omdb_usage_add(today, 99)  # one request left today
     ctx.omdb.fetch_rating.return_value = {"imdb_rating": 6.0, "imdb_votes": 2}
     _feed(
         ctx,
@@ -714,7 +725,7 @@ async def test_backfill_respects_remaining_daily_budget(db) -> None:
     await trending_sync.backfill_ratings(ctx)
 
     assert ctx.omdb.fetch_rating.await_count == 1
-    assert db.omdb_usage_count(utcnow_iso()[:10]) == 100
+    assert db.omdb_usage_count(today) == 100
     # The next day (usage reset) picks the leftover up.
     with db._lock:
         db._conn.execute("DELETE FROM omdb_usage")
@@ -724,9 +735,9 @@ async def test_backfill_respects_remaining_daily_budget(db) -> None:
     assert len(db.trending_ratings_get_many(["tt1", "tt2"])) == 2
 
 
-async def test_backfill_noop_when_budget_already_spent(db) -> None:
+async def test_backfill_noop_when_budget_already_spent(db, today) -> None:
     ctx = make_ctx(db=db)
-    db.omdb_usage_add(utcnow_iso()[:10], 800)  # the stub store's default budget
+    db.omdb_usage_add(today, 800)  # the stub store's default budget
     _feed(ctx, [{"media_type": "movie", "tmdb": 1, "imdb": "tt1"}])
 
     await trending_sync.backfill_ratings(ctx)
@@ -1127,7 +1138,7 @@ async def test_backfill_honours_configured_rating_window(db) -> None:
     default_ctx.omdb.fetch_rating.assert_not_awaited()
 
 
-async def test_backfill_budget_scales_with_omdb_key_count(db) -> None:
+async def test_backfill_budget_scales_with_omdb_key_count(db, today) -> None:
     # Two configured keys double the per-key budget: with per-key 1, a
     # three-title backlog fetches exactly two and leaves one for later.
     from tests.conftest import StubSettingsStore
@@ -1135,7 +1146,7 @@ async def test_backfill_budget_scales_with_omdb_key_count(db) -> None:
     ctx = make_ctx(
         db=db, settings_store=StubSettingsStore(omdb_daily_budget_per_key=100)
     )
-    db.omdb_usage_add(utcnow_iso()[:10], 198)  # 2x100 budget, two requests left
+    db.omdb_usage_add(today, 198)  # 2x100 budget, two requests left
     ctx.omdb.key_count.return_value = 2
     ctx.omdb.fetch_rating.return_value = {"imdb_rating": 6.0, "imdb_votes": 2}
     _feed(
@@ -1150,7 +1161,7 @@ async def test_backfill_budget_scales_with_omdb_key_count(db) -> None:
     await trending_sync.backfill_ratings(ctx)
 
     assert ctx.omdb.fetch_rating.await_count == 2
-    assert db.omdb_usage_count(utcnow_iso()[:10]) == 200
+    assert db.omdb_usage_count(today) == 200
 
 
 async def test_backfill_skips_cleanly_without_any_omdb_key(db) -> None:
@@ -1166,7 +1177,9 @@ async def test_backfill_skips_cleanly_without_any_omdb_key(db) -> None:
     assert db.omdb_usage_count(utcnow_iso()[:10]) == 0
 
 
-async def test_backfill_retries_failed_lookups_instead_of_caching_nulls(db) -> None:
+async def test_backfill_retries_failed_lookups_instead_of_caching_nulls(
+    db, today
+) -> None:
     # A failed lookup (all keys rejected, network down) stores nothing and
     # charges nothing, so the next run picks the title up again — unlike a
     # definitive OMDb "N/A", which is stored and not re-fetched.
@@ -1177,14 +1190,14 @@ async def test_backfill_retries_failed_lookups_instead_of_caching_nulls(db) -> N
     await trending_sync.backfill_ratings(ctx)
 
     assert db.trending_ratings_get_many(["tt1"]) == {}
-    assert db.omdb_usage_count(utcnow_iso()[:10]) == 0
+    assert db.omdb_usage_count(today) == 0
 
     # The next run retries and a definitive answer lands normally.
     ctx.omdb.fetch_rating.return_value = {"imdb_rating": 8.2, "imdb_votes": 42}
     await trending_sync.backfill_ratings(ctx)
     assert ctx.omdb.fetch_rating.await_count == 2
     assert db.trending_ratings_get_many(["tt1"])["tt1"]["imdb_rating"] == 8.2
-    assert db.omdb_usage_count(utcnow_iso()[:10]) == 1
+    assert db.omdb_usage_count(today) == 1
 
 
 async def test_backfill_circuit_breaks_after_consecutive_failures(db) -> None:

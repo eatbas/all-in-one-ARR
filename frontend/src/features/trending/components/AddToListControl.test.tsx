@@ -130,16 +130,6 @@ describe("AddToListControl", () => {
     expect(document.body).not.toHaveAttribute("data-scroll-locked")
   })
 
-  it("keeps the hover-revealed Add label present in the DOM", () => {
-    vi.mocked(useLists).mockReturnValue(
-      queryResult([listSummary({ slug: "movies", name: "Movies" })]),
-    )
-    render(<AddToListControl item={ITEM} />)
-    // The label is collapsed via CSS and revealed on hover/focus; it must stay
-    // in the DOM so the expansion has content to animate.
-    expect(screen.getByText("Add")).toBeInTheDocument()
-  })
-
   it.each([
     [5, "h-8", "size-8", "size-4", "group-hover/add:pl-2"],
     [6, "h-7", "size-7", "size-3.5", "group-hover/add:pl-1.5"],

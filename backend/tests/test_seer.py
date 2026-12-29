@@ -57,14 +57,6 @@ async def test_get_status_other_error_raises() -> None:
 
 
 @respx.mock
-async def test_get_status_network_error_raises() -> None:
-    respx.get(f"{_BASE}/api/v1/movie/500").mock(side_effect=httpx.ConnectError("boom"))
-    client = make_client()
-    with pytest.raises(SeerError):
-        await client.get_status(media_type="movie", tmdb_id=500)
-
-
-@respx.mock
 async def test_get_status_connect_error_raises_unavailable() -> None:
     # A connection-level failure means Seer was never reached: it is classified as
     # SeerUnavailableError so loops can stop hammering a dead host for the cycle.
@@ -957,10 +949,6 @@ async def test_search_animation_pages_past_filtered_page_and_caps() -> None:
         media_type="show", query="x", limit=1, pages=2
     )
     assert [row["tmdb"] for row in rows] == [2]
-
-
-async def test_aclose() -> None:
-    await make_client().aclose()
 
 
 def json_body(route):

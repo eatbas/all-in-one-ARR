@@ -1108,12 +1108,18 @@ Run the full local verification path from the repository root:
 bash scripts/check.sh
 ```
 
-This creates or reuses `.venv`, installs the backend with development extras,
-runs the backend lint (Ruff), format check (Ruff) and type check (mypy) followed
-by the coverage-gated test suite, regenerates the OpenAPI schema and frontend
-types, checks that generated contract files are committed, then runs frontend
-linting, the Prettier format check, type checking, tests, and the production
-build.
+This creates or reuses `.venv`, installs the backend with development extras and
+runs the backend lint (Ruff), format check (Ruff) and type check (mypy). It then
+runs the coverage-gated backend suite and the frontend suite at the same time,
+checks the backend package, builds the frontend, regenerates the OpenAPI schema
+and frontend types, checks that generated contract files are committed, and runs
+frontend linting, the Prettier format check and type checking.
+
+Run only the two test suites, also at the same time:
+
+```bash
+bash scripts/test.sh
+```
 
 The Python backend has **100% test coverage**, enforced in
 `backend/pyproject.toml`:

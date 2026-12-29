@@ -18,7 +18,7 @@ from modules.remindarr.matching import (
     select_series,
     unwatched,
 )
-from modules.remindarr.models import ReminderEpisode, RunSummary, TrackedSeries
+from modules.remindarr.models import ReminderEpisode, TrackedSeries
 
 
 def _episode(season: int, number: int, **extra: object) -> dict[str, object]:
@@ -239,16 +239,6 @@ def test_order_groups_newest_series_and_newest_aired_episodes_first() -> None:
 def test_tracked_series_round_trips_through_its_row() -> None:
     series = TrackedSeries(1, "Show", "show", 99, "not_in_plex", 2, None)
     assert TrackedSeries.from_row(series.to_row()) == series
-
-
-def test_run_summary_to_dict() -> None:
-    assert RunSummary("disabled").to_dict() == {
-        "status": "disabled",
-        "unwatched": 0,
-        "series_with_unwatched": 0,
-        "tracked_series": 0,
-        "unmatched_series": 0,
-    }
 
 
 def test_new_today_uses_the_given_zone_not_utc() -> None:

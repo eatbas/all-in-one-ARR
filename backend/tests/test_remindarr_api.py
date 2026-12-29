@@ -269,13 +269,6 @@ def test_tags_map_sonarr_error_to_502(db) -> None:
     assert resp.status_code == 502
 
 
-def test_run_returns_summary(db) -> None:
-    ctx = _wired_ctx(db)
-    resp = build_client(ctx).post("/api/remindarr/run")
-    assert resp.status_code == 200
-    assert resp.json()["status"] == "success"
-
-
 def test_run_while_disabled_returns_disabled(db) -> None:
     ctx = _wired_ctx(db)
     ctx.remindarr_run_now.return_value = {

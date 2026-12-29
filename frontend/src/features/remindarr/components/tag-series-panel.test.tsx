@@ -9,10 +9,7 @@ vi.mock("@/shared/lib/queries", () => ({
 }))
 
 import { TagChecklist } from "@/features/remindarr/components/tag-checklist"
-import {
-  REMINDARR_SERIES_PAGE_SIZE,
-  TagSeriesPanel,
-} from "@/features/remindarr/components/tag-series-panel"
+import { TagSeriesPanel } from "@/features/remindarr/components/tag-series-panel"
 import type { Selection } from "@/features/remindarr/selection"
 import type { RemindarrSeriesOption, RemindarrTag } from "@/shared/lib/api"
 import { useRemindarrSeries, useRemindarrTags } from "@/shared/lib/queries"
@@ -73,10 +70,6 @@ function rowLabels(): string[] {
 }
 
 describe("TagSeriesPanel", () => {
-  it("pages twenty series at a time", () => {
-    expect(REMINDARR_SERIES_PAGE_SIZE).toBe(20)
-  })
-
   it("sorts rows alphabetically regardless of the API order", () => {
     render(
       <PanelHarness

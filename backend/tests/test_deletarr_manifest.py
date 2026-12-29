@@ -18,14 +18,6 @@ def _n(path: str) -> str:
     return os.path.normpath(path)
 
 
-def test_reroot_translates_relative_to_matching_root() -> None:
-    assert _reroot(
-        "/data/movies/Inception (2010)/Inception.mkv",
-        ["/data/movies"],
-        "/media/movies",
-    ) == _n("/media/movies/Inception (2010)/Inception.mkv")
-
-
 def test_reroot_uses_shared_library_mount_and_preserves_categories() -> None:
     # Several category roots share the parent /data/movies, so that parent is the
     # library mount and the category segment survives translation onto the local

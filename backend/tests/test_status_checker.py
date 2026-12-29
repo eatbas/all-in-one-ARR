@@ -121,8 +121,6 @@ async def test_check_once_handles_base_exception(checker) -> None:
 async def test_check_one_prefers_a_cheap_status_probe(checker) -> None:
     # A client exposing status_probe (OMDb) is checked through it so the
     # recurring cycle never sweeps the whole key pool.
-    from unittest.mock import AsyncMock
-
     client = type("Probed", (), {})()
     client.status_probe = AsyncMock(return_value={"ok": True, "detail": "cheap"})
     client.test_connection = AsyncMock()

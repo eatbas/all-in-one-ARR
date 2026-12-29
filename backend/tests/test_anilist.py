@@ -142,11 +142,6 @@ async def test_discover_requires_exactly_one_of_sort_and_search() -> None:
         )
 
 
-async def test_aclose_closes_the_http_client() -> None:
-    client = AnilistClient()
-    await client.aclose()
-
-
 @respx.mock
 async def test_missing_optional_fields_normalise_to_none() -> None:
     respx.post(_URL).mock(

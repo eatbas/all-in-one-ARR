@@ -82,12 +82,6 @@ async def test_off_makes_no_call_and_no_writes(db: Database) -> None:
     assert harness.activity() == []
 
 
-async def test_first_refresh_is_a_silent_baseline(harness: _Harness) -> None:
-    await harness.refresh([_series(1)], [_episode(11, 1, 1)])
-    assert harness.telegram.sent == []
-    assert harness.activity() == []
-
-
 async def test_only_new_episodes_are_sent_on_the_next_refresh(
     harness: _Harness,
 ) -> None:

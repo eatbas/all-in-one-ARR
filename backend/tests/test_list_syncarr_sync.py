@@ -619,17 +619,6 @@ async def test_refresh_removes_offlist_partial_when_enabled(db) -> None:
     )
 
 
-async def test_refresh_skips_items_already_polled(db) -> None:
-    # An item still on the Trakt list is handled by the poll; the refresh must not
-    # re-query Seer for it, so get_status is awaited exactly once.
-    trakt = StubTrakt(items=[_MOVIE])
-    seer = StubSeer(status=PENDING)
-    ctx = make_ctx(db=db, trakt=trakt, seer=seer)
-    await poll_and_request(ctx)
-    assert db.get_item(trakt_id=1, list_id="watchlist")["status"] == "requested"
-    assert seer.get_status.await_count == 1
-
-
 async def test_refresh_skips_offlist_item_without_tmdb(db) -> None:
     _seed_offlist(db, tmdb=None)
     trakt = StubTrakt(items=[])

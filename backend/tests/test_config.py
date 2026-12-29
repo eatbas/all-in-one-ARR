@@ -26,7 +26,7 @@ def test_valid_settings_defaults() -> None:
     assert settings.POSTER_CACHE_CHURN_INTERVAL_MIN == 360
 
 
-def test_poster_cache_churn_overrides_from_env() -> None:
+def test_poster_cache_constructor_overrides_accept_numeric_strings() -> None:
     settings = Settings(
         _env_file=None,
         POSTER_CACHE_TTL_DAYS="14",

@@ -22,18 +22,18 @@ echo "==> Backend format check (ruff)"
 echo "==> Backend type check (mypy)"
 (cd backend && "$VENV_PY" -m mypy)
 
-echo "==> Backend tests"
-(cd backend && "$VENV_PY" -m pytest)
-
-echo "==> Backend distribution (wheel contents and installed module discovery)"
-"$VENV_PY" scripts/check_distribution.py
-
 echo "==> Frontend dependencies"
 if [[ "${CI:-}" == "true" ]]; then
   (cd frontend && npm ci)
 elif [[ ! -d frontend/node_modules ]]; then
   (cd frontend && npm install)
 fi
+
+echo "==> Backend and frontend tests"
+bash scripts/test.sh
+
+echo "==> Backend distribution (wheel contents and installed module discovery)"
+"$VENV_PY" scripts/check_distribution.py
 
 # Build the SPA before exporting the schema: the FastAPI app registers the SPA
 # HTML routes only when frontend/dist exists (core/app.py::_mount_frontend), so
@@ -55,6 +55,3 @@ echo "==> Frontend format check"
 
 echo "==> Frontend type check"
 (cd frontend && npm run test:types -- --pretty false)
-
-echo "==> Frontend tests"
-(cd frontend && npm test)

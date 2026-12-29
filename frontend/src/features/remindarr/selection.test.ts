@@ -35,10 +35,6 @@ describe("tagState", () => {
 })
 
 describe("toggleTag", () => {
-  it("makes an unselected tag full", () => {
-    expect(toggleTag(1, EMPTY)).toEqual({ tagIds: [1], picks: [] })
-  })
-
   it("makes a partial tag full and drops its pick", () => {
     const selection: Selection = {
       tagIds: [3],

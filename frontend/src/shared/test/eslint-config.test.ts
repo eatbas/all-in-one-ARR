@@ -35,15 +35,14 @@ describe("ESLint configuration", () => {
     expect(matcher.version).toBe("11.0.28")
   })
 
-  it.each([
-    "src/features/example/nested/source.ts",
-    "src/features/example/nested/Component.tsx",
-    "src/features/example/nested/Component.test.tsx",
-  ])("applies TypeScript rules to %s", async (filePath: string) => {
-    const config = await eslint.calculateConfigForFile(filePath)
-    expect(config?.rules?.["@typescript-eslint/no-unused-vars"]).toBeDefined()
-    expect(await eslint.isPathIgnored(filePath)).toBe(false)
-  })
+  it.each(["src/features/example/nested/Component.test.tsx"])(
+    "applies TypeScript rules to %s",
+    async (filePath: string) => {
+      const config = await eslint.calculateConfigForFile(filePath)
+      expect(config?.rules?.["@typescript-eslint/no-unused-vars"]).toBeDefined()
+      expect(await eslint.isPathIgnored(filePath)).toBe(false)
+    },
+  )
 
   it.each(["dist/nested/output.tsx", "coverage/nested/report.ts"])(
     "ignores generated output %s",

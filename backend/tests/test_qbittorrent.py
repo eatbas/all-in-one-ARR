@@ -107,10 +107,6 @@ async def test_update_credentials_changes_target() -> None:
     assert route.calls.last.request.headers["Authorization"] == "Bearer qbt_new"
 
 
-async def test_aclose() -> None:
-    await make_client().aclose()
-
-
 @pytest.mark.parametrize(
     ("method_name", "endpoint"),
     [("pause", _STOP), ("resume", _START)],

@@ -45,24 +45,6 @@ def _manifest(
     )
 
 
-def test_arr_candidates_are_unchecked_and_typed(tmp_path) -> None:
-    root = tmp_path / "movies"
-    movie = root / "Inception (2010)"
-    video = _write(movie / "Inception.mkv", b"video")
-    _write(movie / "extra.mkv", b"x")  # untracked video
-    _write(movie / "Inception.nfo")  # sidecar junk
-
-    manifest = _manifest("movies", {str(movie): [str(video)]})
-    scanner = MediaScanner([str(root)])
-    scanner.scan_arr(manifest)
-    by = {item.name: item for item in scanner.get_sorted_results()}
-
-    assert by["extra.mkv"].is_checked is False
-    assert by["Inception.nfo"].is_checked is False
-    assert by["extra.mkv"].category == "untracked_media"
-    assert by["Inception.nfo"].category == "junk"
-
-
 def test_scan_arr_flags_untracked_keeps_tracked_and_companions(tmp_path) -> None:
     root = tmp_path / "movies"
     movie = root / "Inception (2010)"
@@ -86,6 +68,8 @@ def test_scan_arr_flags_untracked_keeps_tracked_and_companions(tmp_path) -> None
     assert items["sample"].type == "folder" and items["sample"].reason == "Junk folder"
     assert items["Random Junk"].reason == "Orphaned folder (not in Radarr)"
     assert items["Random Junk"].is_checked is False
+    assert items["extra.mkv"].is_checked is False
+    assert items["Inception.nfo"].is_checked is False
     assert items["Random Junk"].category == "untracked_media"
     assert items["extra.mkv"].category == "untracked_media"
     assert items["Inception.nfo"].category == "junk"

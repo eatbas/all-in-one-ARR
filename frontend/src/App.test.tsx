@@ -258,11 +258,6 @@ describe("App routing", () => {
     expect(screen.getByText("List-Syncarr route")).toBeInTheDocument()
   })
 
-  it("renders the settings page at /settings", () => {
-    renderAt("/settings")
-    expect(screen.getByText("Settings route")).toBeInTheDocument()
-  })
-
   it("renders the Bandwidth-Controllarr page at /bandwidth-controllarr", () => {
     renderAt("/bandwidth-controllarr")
     expect(screen.getByText("Bandwidth-Controllarr route")).toBeInTheDocument()
@@ -303,6 +298,7 @@ describe("route navigation", () => {
   it("navigates between sidebar links", async () => {
     const user = userEvent.setup()
     renderAt("/settings")
+    expect(screen.getByText("Settings route")).toBeInTheDocument()
     await user.click(screen.getByRole("link", { name: "Dashboard" }))
     expect(screen.getByText("Dashboard route")).toBeInTheDocument()
     await user.click(screen.getByRole("link", { name: "Settings" }))

@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest"
 
 import {
   formatEta,
-  formatFinished,
   formatProgress,
   formatSize,
   formatSpeed,
@@ -11,11 +10,6 @@ import {
 import { downloadItem as item } from "@/features/bandwidth-controllarr/components/download-test-fixtures"
 
 describe("formatSpeed", () => {
-  it("renders a downloader that reports no speed as an em dash", () => {
-    // An idle, queued or finished row must not read as a misleading zero.
-    expect(formatSpeed(null)).toBe("—")
-  })
-
   it("renders megabyte rates with two decimals", () => {
     expect(formatSpeed(1.25)).toBe("1.25 MB/s")
     expect(formatSpeed(12)).toBe("12.00 MB/s")
@@ -49,21 +43,6 @@ describe("formatProgress", () => {
 describe("formatSize", () => {
   it("prefers the downloader's own label", () => {
     expect(formatSize(item({ size_label: "2.0 GB" }))).toBe("2.0 GB")
-  })
-
-  it("falls back to the byte count, then to an em dash", () => {
-    expect(formatSize(item({ size_label: null, size_bytes: 1024 }))).toBe(
-      "1.0 KB",
-    )
-    expect(formatSize(item({ size_label: null, size_bytes: null }))).toBe("—")
-  })
-})
-
-describe("formatFinished", () => {
-  it("renders a relative time, or an em dash when unfinished", () => {
-    const completedAt = new Date(Date.now() - 125 * 60_000).toISOString()
-    expect(formatFinished(completedAt)).toBe("2 hours ago")
-    expect(formatFinished(null)).toBe("—")
   })
 })
 

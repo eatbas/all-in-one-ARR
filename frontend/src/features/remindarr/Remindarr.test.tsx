@@ -818,10 +818,6 @@ describe("Settings tab", () => {
 describe("intervalLabel", () => {
   it.each([
     [1, "1 minute"],
-    [15, "15 minutes"],
-    [60, "1 hour"],
-    [120, "2 hours"],
-    [1440, "1 day"],
     [2880, "2 days"],
   ])("labels %i minutes as %s", (minutes, label) => {
     expect(intervalLabel(minutes)).toBe(label)

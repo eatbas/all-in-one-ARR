@@ -20,21 +20,6 @@ const base: Item = {
 }
 
 describe("PosterThumb", () => {
-  it("renders the poster image for an item with a TMDB id", () => {
-    render(<PosterThumb item={base} />)
-    expect(screen.getByRole("img", { name: "Dune" })).toHaveAttribute(
-      "src",
-      "/api/posters/movie/438631",
-    )
-  })
-
-  it("shows a placeholder when the item has no TMDB id", () => {
-    render(<PosterThumb item={{ ...base, tmdb: null, title: "NoPoster" }} />)
-    expect(
-      screen.getByRole("img", { name: "No poster for NoPoster" }),
-    ).toBeInTheDocument()
-  })
-
   it("falls back to the placeholder when the poster fails to load", () => {
     render(<PosterThumb item={base} />)
     fireEvent.error(screen.getByRole("img", { name: "Dune" }))

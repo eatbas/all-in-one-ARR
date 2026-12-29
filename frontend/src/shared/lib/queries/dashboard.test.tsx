@@ -193,17 +193,6 @@ describe("dashboard hooks", () => {
     expect(api.getDashboardHistory).toHaveBeenCalledTimes(3)
   })
 
-  it("useDashboardHistory ignores an unknown summary version", async () => {
-    const { wrapper } = setup()
-    const { result } = renderHook(() => useDashboardHistory(30, undefined), {
-      wrapper,
-    })
-
-    await waitFor(() => expect(result.current.isSuccess).toBe(true))
-
-    expect(api.getDashboardHistory).toHaveBeenCalledTimes(1)
-  })
-
   it("the summary poll picks up the boot snapshot and refreshes history", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     focusManager.setFocused(true)

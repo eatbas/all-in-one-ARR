@@ -10,8 +10,6 @@ from __future__ import annotations
 import tomllib
 from pathlib import Path
 
-import pytest
-
 from core.registry import discover_module_names
 
 _BACKEND = Path(__file__).resolve().parents[1]
@@ -34,9 +32,7 @@ def _source_packages() -> set[str]:
 
 
 def test_declared_packages_match_the_source_tree() -> None:
-    assert _declared_packages() == _source_packages()
-
-
-@pytest.mark.parametrize("name", discover_module_names())
-def test_every_discovered_module_is_distributed(name: str) -> None:
-    assert f"modules.{name}" in _declared_packages()
+    declared = _declared_packages()
+    assert declared == _source_packages()
+    # Discovery also finds a standalone ``modules/<name>.py``, which is no package.
+    assert {f"modules.{name}" for name in discover_module_names()} <= declared

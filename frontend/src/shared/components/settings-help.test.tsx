@@ -11,18 +11,6 @@ function renderWithTooltip(ui: ReactElement) {
 }
 
 describe("SettingsHelp", () => {
-  it("renders an accessible icon button", () => {
-    renderWithTooltip(
-      <SettingsHelp label="Status check interval">
-        How often status checks run.
-      </SettingsHelp>,
-    )
-
-    expect(
-      screen.getByRole("button", { name: "Explain Status check interval" }),
-    ).toBeInTheDocument()
-  })
-
   it("shows the explanation on hover", async () => {
     const user = userEvent.setup()
     renderWithTooltip(

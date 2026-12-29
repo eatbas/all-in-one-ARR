@@ -143,9 +143,5 @@ async def test_internationalised_host_still_connects() -> None:
     assert route.called
 
 
-async def test_aclose() -> None:
-    await make_client().aclose()
-
-
 def test_connection_fields_returns_internal_copy() -> None:
     assert make_client().connection_fields() == {"base_url": _BASE, "api_key": "key"}

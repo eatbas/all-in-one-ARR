@@ -101,10 +101,6 @@ async def test_update_credentials_changes_target() -> None:
     assert route.calls.last.request.url.params["apikey"] == "k2"
 
 
-async def test_aclose() -> None:
-    await SabnzbdClient(base_url=_BASE, api_key="x").aclose()
-
-
 @respx.mock
 async def test_get_stats_success_m_speed() -> None:
     route = respx.get(_API).mock(

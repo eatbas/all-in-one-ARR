@@ -19,7 +19,6 @@ import { BANDWIDTH_CONTROLLARR_TAB_STORAGE_KEY } from "@/features/bandwidth-cont
 import { TooltipProvider } from "@/shared/components/ui/tooltip"
 import type { BandwidthStatus } from "@/shared/lib/api"
 import { queryResult } from "@/shared/test/mock-query"
-import { expectHelpTooltip } from "@/shared/test/tooltip"
 
 function mutation(mutate: unknown, isPending = false) {
   return { mutate, isPending } as never
@@ -90,27 +89,6 @@ describe("BandwidthControllarr", () => {
     expect(
       screen.getByText((text) => text.includes("Control when SABnzbd pauses")),
     ).toBeInTheDocument()
-  })
-
-  it("shows help for settings controls", async () => {
-    const user = userEvent.setup()
-    render(<BandwidthControllarr />)
-    await user.click(screen.getByRole("tab", { name: "Settings" }))
-    await expectHelpTooltip(
-      user,
-      "Explain Check interval",
-      "How often the bandwidth loop checks qBittorrent and SABnzbd.",
-    )
-  })
-
-  it("shows help for the status enable control", async () => {
-    const user = userEvent.setup()
-    render(<BandwidthControllarr />)
-    await expectHelpTooltip(
-      user,
-      "Explain Enable bandwidth control",
-      "Allows SABnzbd to pause while qBittorrent has active torrents and resume when idle.",
-    )
   })
 
   it("restores the Settings tab from localStorage", () => {

@@ -5,22 +5,10 @@ from __future__ import annotations
 import pytest
 
 from core.animation import (
-    ANIMATION_GENRE_ID,
-    ANIME_ORIGINAL_LANGUAGE,
-    TRAKT_ANIMATION_GENRE,
-    TRAKT_ANIME_GENRE,
     is_anime_language,
     keeps_discover_row,
     keeps_search_row,
 )
-
-
-def test_constants_match_provider_identifiers() -> None:
-    # TMDB's Animation genre id (shared by Seer) and Trakt's genre slugs.
-    assert ANIMATION_GENRE_ID == 16
-    assert ANIME_ORIGINAL_LANGUAGE == "ja"
-    assert TRAKT_ANIMATION_GENRE == "animation"
-    assert TRAKT_ANIME_GENRE == "anime"
 
 
 @pytest.mark.parametrize(

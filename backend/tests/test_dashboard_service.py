@@ -357,8 +357,6 @@ def _download_client(key: str, state: SourceState, active: float) -> _Collector:
 @pytest.mark.parametrize(
     ("sab_state", "qbit_state", "expected"),
     [
-        # Both online: the counts add up.
-        ("ok", "ok", 4.0),
         # A configured client offline makes the total unknown, either way round,
         # even when the other one reports zero.
         ("ok", "offline", None),

@@ -911,11 +911,6 @@ async def test_add_items_show_empty_body_returns_empty_dict(tmp_path) -> None:
     assert result == {}
 
 
-async def test_aclose(tmp_path) -> None:
-    client = make_client(tmp_path)
-    await client.aclose()
-
-
 _TOKENS = {"access_token": "a", "refresh_token": "r", "expires_at": 9e9}
 
 
