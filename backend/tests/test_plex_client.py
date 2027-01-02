@@ -200,7 +200,6 @@ async def test_show_sections_reject_a_malformed_directory(
     with pytest.raises(PlexClientError) as excinfo:
         await make_client().show_sections()
     assert str(excinfo.value) == f"Plex returned {detail} from /library/sections"
-    assert excinfo.value.status_code is None
 
 
 @respx.mock
@@ -238,9 +237,9 @@ async def test_shows_parse_tvdb_guids() -> None:
     )
     shows = await make_client().shows("2")
     assert shows == [
-        PlexShow("100", "Frieren", frozenset({424536})),
-        PlexShow("101", "IMDb only", frozenset()),
-        PlexShow("102", "Legacy", frozenset()),
+        PlexShow("100", frozenset({424536})),
+        PlexShow("101", frozenset()),
+        PlexShow("102", frozenset()),
     ]
     assert route.calls.last.request.url.params["includeGuids"] == "1"
 
@@ -329,24 +328,21 @@ async def test_rating_key_is_path_escaped() -> None:
 
 
 async def test_unconfigured_reads_raise_without_request() -> None:
-    with pytest.raises(PlexClientError, match="not configured") as excinfo:
+    with pytest.raises(PlexClientError, match="not configured"):
         await make_client(api_key="").show_sections()
-    assert excinfo.value.status_code is None
 
 
 @respx.mock
 async def test_read_errors_are_wrapped_with_status() -> None:
     respx.get(_SECTIONS).mock(return_value=httpx.Response(401))
-    with pytest.raises(PlexClientError, match="rejected the token") as excinfo:
+    with pytest.raises(PlexClientError, match="rejected the token"):
         await make_client().show_sections()
-    assert excinfo.value.status_code == 401
 
     respx.get(f"{_BASE}/library/metadata/9/allLeaves").mock(
         return_value=httpx.Response(404)
     )
-    with pytest.raises(PlexClientError, match="HTTP 404") as excinfo:
+    with pytest.raises(PlexClientError, match="HTTP 404"):
         await make_client().episodes("9")
-    assert excinfo.value.status_code == 404
 
 
 @respx.mock

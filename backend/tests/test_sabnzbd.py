@@ -443,7 +443,7 @@ async def test_get_stats_non_dict_slot_returns_offline() -> None:
 
 
 @respx.mock
-async def test_get_download_activity_parses_queue_and_history() -> None:
+async def test_status_snapshot_activity_parses_queue_and_history() -> None:
     route = respx.get(_API).mock(
         side_effect=[
             httpx.Response(
@@ -491,7 +491,8 @@ async def test_get_download_activity_parses_queue_and_history() -> None:
         ]
     )
 
-    result = await SabnzbdClient(base_url=_BASE, api_key="x").get_download_activity()
+    client = SabnzbdClient(base_url=_BASE, api_key="x")
+    result = (await client.get_status_snapshot())["activity"]
 
     assert route.calls[0].request.url.params["mode"] == "queue"
     # The queue is fetched unlimited so the uncapped depth can be counted.
@@ -538,7 +539,7 @@ async def test_get_download_activity_parses_queue_and_history() -> None:
 
 
 @respx.mock
-async def test_get_download_activity_applies_limits() -> None:
+async def test_status_snapshot_activity_applies_limits() -> None:
     route = respx.get(_API).mock(
         side_effect=[
             httpx.Response(
@@ -566,9 +567,9 @@ async def test_get_download_activity_applies_limits() -> None:
         ]
     )
 
-    result = await SabnzbdClient(base_url=_BASE, api_key="x").get_download_activity(
-        history_limit=1, queue_limit=1
-    )
+    client = SabnzbdClient(base_url=_BASE, api_key="x")
+    snapshot = await client.get_status_snapshot(history_limit=1, queue_limit=1)
+    result = snapshot["activity"]
 
     # The queue limit is applied to the rows, not to the SABnzbd request: the
     # full queue is fetched so the cumulative total stays truthful above the cap.
@@ -655,7 +656,7 @@ def test_queue_activity_handles_a_non_positive_row_cap() -> None:
 
 
 @respx.mock
-async def test_get_download_activity_invalid_queue_still_returns_history() -> None:
+async def test_status_snapshot_activity_invalid_queue_still_returns_history() -> None:
     respx.get(_API).mock(
         side_effect=[
             httpx.Response(200, json={"queue": {"slots": "bad"}}),
@@ -666,14 +667,15 @@ async def test_get_download_activity_invalid_queue_still_returns_history() -> No
         ]
     )
 
-    result = await SabnzbdClient(base_url=_BASE, api_key="x").get_download_activity()
+    client = SabnzbdClient(base_url=_BASE, api_key="x")
+    result = (await client.get_status_snapshot())["activity"]
 
     assert result["queue"] == []
     assert [item["name"] for item in result["history"]] == ["Done"]
 
 
 @respx.mock
-async def test_get_download_activity_invalid_history_returns_empty_history() -> None:
+async def test_status_snapshot_activity_invalid_history_returns_empty_history() -> None:
     respx.get(_API).mock(
         side_effect=[
             httpx.Response(
@@ -684,7 +686,8 @@ async def test_get_download_activity_invalid_history_returns_empty_history() -> 
         ]
     )
 
-    result = await SabnzbdClient(base_url=_BASE, api_key="x").get_download_activity()
+    client = SabnzbdClient(base_url=_BASE, api_key="x")
+    result = (await client.get_status_snapshot())["activity"]
 
     assert [item["name"] for item in result["queue"]] == ["Queued"]
     assert result["history"] == []
@@ -1287,7 +1290,7 @@ async def test_activity_requests_send_complete_parameters_once_each() -> None:
         ]
     )
     client = SabnzbdClient(base_url=_BASE, api_key="k")
-    await client.get_download_activity(history_limit=3, queue_limit=2)
+    await client.get_status_snapshot(history_limit=3, queue_limit=2)
     assert route.call_count == 2
     queue_call, history_call = (dict(call.request.url.params) for call in route.calls)
     assert queue_call == _QUEUE_PARAMS
@@ -1405,7 +1408,8 @@ async def test_queue_failure_keeps_the_independent_history_request(
         200, json={"history": {"slots": [{"nzo_id": "done", "name": "Done"}]}}
     )
     route = respx.get(_API).mock(side_effect=[queue_failure, history])
-    result = await SabnzbdClient(base_url=_BASE, api_key="k").get_download_activity()
+    client = SabnzbdClient(base_url=_BASE, api_key="k")
+    result = (await client.get_status_snapshot())["activity"]
     assert route.call_count == 2
     queue_call, history_call = (dict(call.request.url.params) for call in route.calls)
     assert queue_call == _QUEUE_PARAMS
@@ -1455,7 +1459,8 @@ async def test_activity_items_strip_text_and_fall_back_for_non_strings() -> None
             ),
         ]
     )
-    result = await SabnzbdClient(base_url=_BASE, api_key="k").get_download_activity()
+    client = SabnzbdClient(base_url=_BASE, api_key="k")
+    result = (await client.get_status_snapshot())["activity"]
     queue = [
         (item["id"], item["name"], item["status"], item["speed_mbps"])
         for item in result["queue"]

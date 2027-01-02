@@ -263,13 +263,9 @@ class TraktClient:
             "item_count": entry.get("item_count"),
         }
 
-    async def get_user_lists(self, *, user: str | None = None) -> list[dict[str, Any]]:
-        """Return all of a user's lists (name, slug, owner, item count).
-
-        Defaults to the connected account (``me``); pass ``user`` to discover
-        another account's public lists.
-        """
-        owner = user or "me"
+    async def get_user_lists(self) -> list[dict[str, Any]]:
+        """Return the connected account's lists (name, slug, owner, item count)."""
+        owner = "me"
         response = await self._client.get(
             f"/users/{owner}/lists", headers=await self._auth_headers()
         )

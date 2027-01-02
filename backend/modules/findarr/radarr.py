@@ -32,7 +32,7 @@ def _is_future(movie: dict[str, Any]) -> bool:
     return available_at > datetime.now(UTC)
 
 
-def normalise(record: dict[str, Any], *, mode: str) -> FindarrItem | None:
+def normalise(record: dict[str, Any]) -> FindarrItem | None:
     """Convert a Radarr wanted record into a Findarr item."""
     movie_raw = record.get("movie")
     movie = movie_raw if isinstance(movie_raw, dict) else record
@@ -43,8 +43,6 @@ def normalise(record: dict[str, Any], *, mode: str) -> FindarrItem | None:
     year = movie.get("year")
     label = f"{title} ({year})" if year else title
     return FindarrItem(
-        app="radarr",
-        mode=mode,
         item_id=str(movie_id),
         title=label,
         monitored=bool(movie.get("monitored", True)),

@@ -29,8 +29,6 @@ class FindarrItem:
     series-level searches. For Radarr (a movie) those stay ``None``.
     """
 
-    app: str
-    mode: str
     item_id: str
     title: str
     monitored: bool

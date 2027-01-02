@@ -181,15 +181,13 @@ async def test_send_message_posts_plain_text() -> None:
 
 
 @pytest.mark.parametrize(
-    ("response", "message", "status_code", "retry_after"),
+    ("response", "message"),
     [
-        (_error(404, "Not Found"), "Telegram rejected the bot token", 404, None),
+        (_error(404, "Not Found"), "Telegram rejected the bot token"),
         (
             _error(403, "Forbidden: bot was kicked from the group chat"),
             "Telegram rejected the chat id: Forbidden: bot was kicked from the "
             "group chat",
-            403,
-            None,
         ),
         (
             _error(
@@ -198,49 +196,34 @@ async def test_send_message_posts_plain_text() -> None:
                 parameters={"retry_after": 17},
             ),
             "Telegram rate limit reached; retry after 17s",
-            429,
-            17,
         ),
         (
             _error(429, "Too Many Requests"),
             "Telegram rate limit reached",
-            429,
-            None,
         ),
         (
             _error(400, "Bad Request: message is too long"),
             "Telegram returned HTTP 400: Bad Request: message is too long",
-            400,
-            None,
         ),
-        (httpx.Response(502, json=[]), "Telegram returned HTTP 502", 502, None),
+        (httpx.Response(502, json=[]), "Telegram returned HTTP 502"),
         (
             httpx.Response(200, json={"ok": False, "error_code": 401}),
             "Telegram rejected the bot token",
-            401,
-            None,
         ),
         (
             httpx.Response(200, json={"ok": False, "description": "odd"}),
             "Telegram returned HTTP 200: odd",
-            200,
-            None,
         ),
     ],
 )
 @respx.mock
 async def test_send_message_maps_api_errors(
-    response: httpx.Response,
-    message: str,
-    status_code: int,
-    retry_after: int | None,
+    response: httpx.Response, message: str
 ) -> None:
     respx.post(_SEND).mock(return_value=response)
     with pytest.raises(TelegramClientError) as raised:
         await make_client().send_message("hi")
     assert str(raised.value) == message
-    assert raised.value.status_code == status_code
-    assert raised.value.retry_after == retry_after
 
 
 @respx.mock
@@ -249,7 +232,6 @@ async def test_send_message_reports_a_non_json_body() -> None:
     with pytest.raises(TelegramClientError) as raised:
         await make_client().send_message("hi")
     assert str(raised.value) == "Telegram returned an unreadable response (HTTP 502)"
-    assert raised.value.status_code == 502
 
 
 @respx.mock
@@ -258,7 +240,6 @@ async def test_transport_error_reports_only_the_exception_type() -> None:
     with pytest.raises(TelegramClientError) as raised:
         await make_client().send_message("hi")
     assert str(raised.value) == "Connection to Telegram failed: ConnectError"
-    assert raised.value.status_code is None
     # The chain is dropped so the httpx error (and its URL) cannot resurface.
     assert raised.value.__cause__ is None
     assert raised.value.__suppress_context__ is True

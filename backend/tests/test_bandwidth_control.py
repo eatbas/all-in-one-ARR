@@ -61,17 +61,28 @@ def _reset_state():
     bandwidth_module._CONTEXT = previous_context
 
 
-def _make_qbit_stub(*, online=True, speed_mbps=0, active_downloads=0, queue_size=0):
+def _make_client_stub(stats: dict[str, object]) -> StubService:
+    """Return a client stub reporting ``stats``, with a snapshot of no activity."""
     stub = StubService()
-    stub.get_stats = AsyncMock(
+    stub.get_stats = AsyncMock(return_value=stats)
+    stub.get_status_snapshot = AsyncMock(
         return_value={
+            "stats": stats,
+            "activity": {"queue": [], "queue_total": 0, "history": []},
+        }
+    )
+    return stub
+
+
+def _make_qbit_stub(*, online=True, speed_mbps=0, active_downloads=0, queue_size=0):
+    return _make_client_stub(
+        {
             "online": online,
             "speed_mbps": speed_mbps,
             "active_downloads": active_downloads,
             "queue_size": queue_size,
         }
     )
-    return stub
 
 
 def _make_sab_stub(
@@ -83,9 +94,8 @@ def _make_sab_stub(
     paused=False,
     speed_limit_mbps=None,
 ):
-    stub = StubService()
-    stub.get_stats = AsyncMock(
-        return_value={
+    return _make_client_stub(
+        {
             "online": online,
             "speed_mbps": speed_mbps,
             "active_downloads": active_downloads,
@@ -94,7 +104,6 @@ def _make_sab_stub(
             "speed_limit_mbps": speed_limit_mbps,
         }
     )
-    return stub
 
 
 async def test_gather_status_merges_state_and_stats(db) -> None:
@@ -131,42 +140,38 @@ async def test_gather_status_includes_download_activity_sorted_by_completion(
     db,
 ) -> None:
     qbit = _make_qbit_stub(active_downloads=1)
-    qbit.get_download_activity = AsyncMock(
-        return_value={
-            "queue": [{"client": "qbittorrent", "name": "Queued torrent"}],
-            "queue_total": 4,
-            "history": [
-                {
-                    "client": "qbittorrent",
-                    "name": "Older torrent",
-                    "completed_at": "2024-01-01T00:00:00Z",
-                },
-                {
-                    "client": "qbittorrent",
-                    "name": "Added-only torrent",
-                    "added_at": "2023-12-31T23:00:00Z",
-                },
-                {
-                    "client": "qbittorrent",
-                    "name": "No timestamp torrent",
-                },
-            ],
-        }
-    )
+    qbit.get_status_snapshot.return_value["activity"] = {
+        "queue": [{"client": "qbittorrent", "name": "Queued torrent"}],
+        "queue_total": 4,
+        "history": [
+            {
+                "client": "qbittorrent",
+                "name": "Older torrent",
+                "completed_at": "2024-01-01T00:00:00Z",
+            },
+            {
+                "client": "qbittorrent",
+                "name": "Added-only torrent",
+                "added_at": "2023-12-31T23:00:00Z",
+            },
+            {
+                "client": "qbittorrent",
+                "name": "No timestamp torrent",
+            },
+        ],
+    }
     sab = _make_sab_stub(active_downloads=1)
-    sab.get_download_activity = AsyncMock(
-        return_value={
-            "queue": [{"client": "sabnzbd", "name": "Queued NZB"}],
-            "queue_total": 7,
-            "history": [
-                {
-                    "client": "sabnzbd",
-                    "name": "Newer NZB",
-                    "completed_at": "2024-01-01T00:10:00Z",
-                }
-            ],
-        }
-    )
+    sab.get_status_snapshot.return_value["activity"] = {
+        "queue": [{"client": "sabnzbd", "name": "Queued NZB"}],
+        "queue_total": 7,
+        "history": [
+            {
+                "client": "sabnzbd",
+                "name": "Newer NZB",
+                "completed_at": "2024-01-01T00:10:00Z",
+            }
+        ],
+    }
     ctx = make_ctx(db=db, qbittorrent=qbit, sabnzbd=sab)
 
     result = await gather_status(ctx)
@@ -192,24 +197,19 @@ async def test_gather_status_includes_download_activity_sorted_by_completion(
 
 async def test_gather_status_limits_download_history_after_sorting(db) -> None:
     qbit = _make_qbit_stub()
-    qbit.get_download_activity = AsyncMock(
-        return_value={
-            "queue": [],
-            "queue_total": 0,
-            "history": [
-                {
-                    "client": "qbittorrent",
-                    "name": f"Download {index}",
-                    "completed_at": f"2024-01-01T00:{index:02d}:00Z",
-                }
-                for index in range(12)
-            ],
-        }
-    )
+    qbit.get_status_snapshot.return_value["activity"] = {
+        "queue": [],
+        "queue_total": 0,
+        "history": [
+            {
+                "client": "qbittorrent",
+                "name": f"Download {index}",
+                "completed_at": f"2024-01-01T00:{index:02d}:00Z",
+            }
+            for index in range(12)
+        ],
+    }
     sab = _make_sab_stub()
-    sab.get_download_activity = AsyncMock(
-        return_value={"queue": [], "queue_total": 0, "history": []}
-    )
 
     result = await gather_status(make_ctx(db=db, qbittorrent=qbit, sabnzbd=sab))
 
@@ -218,7 +218,7 @@ async def test_gather_status_limits_download_history_after_sorting(db) -> None:
     ]
 
 
-async def test_gather_status_uses_combined_snapshots_when_available(db) -> None:
+async def test_gather_status_uses_one_snapshot_per_client(db) -> None:
     qbit = _make_qbit_stub(active_downloads=9)
     qbit.get_status_snapshot = AsyncMock(
         return_value={
@@ -235,7 +235,6 @@ async def test_gather_status_uses_combined_snapshots_when_available(db) -> None:
             },
         }
     )
-    qbit.get_download_activity = AsyncMock()
     sab = _make_sab_stub(active_downloads=9)
     sab.get_status_snapshot = AsyncMock(
         return_value={
@@ -253,7 +252,6 @@ async def test_gather_status_uses_combined_snapshots_when_available(db) -> None:
             },
         }
     )
-    sab.get_download_activity = AsyncMock()
     ctx = make_ctx(db=db, qbittorrent=qbit, sabnzbd=sab)
 
     result = await gather_status(ctx)
@@ -262,8 +260,6 @@ async def test_gather_status_uses_combined_snapshots_when_available(db) -> None:
     sab.get_status_snapshot.assert_awaited_once()
     qbit.get_stats.assert_not_awaited()
     sab.get_stats.assert_not_awaited()
-    qbit.get_download_activity.assert_not_awaited()
-    sab.get_download_activity.assert_not_awaited()
     assert result["qbittorrent"]["active_downloads"] == 1
     assert result["sabnzbd"]["active_downloads"] == 1
     assert result["queue"] == {

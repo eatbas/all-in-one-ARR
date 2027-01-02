@@ -249,23 +249,12 @@ def _client_label(client: BandwidthClientName) -> str:
     return "qBittorrent" if client == "qbittorrent" else "SABnzbd"
 
 
-async def _download_activity(client: Any) -> dict[str, Any]:
-    """Return optional downloader activity for clients that expose it."""
-    get_download_activity = getattr(client, "get_download_activity", None)
-    if get_download_activity is None:
-        return {"queue": [], "queue_total": 0, "history": []}
-    return await get_download_activity()
-
-
 async def _status_snapshot(
     client: Any,
 ) -> tuple[dict[str, Any], dict[str, Any]]:
-    """Return downloader stats and activity, preferring a shared fetch path."""
-    get_status_snapshot = getattr(client, "get_status_snapshot", None)
-    if get_status_snapshot is not None:
-        snapshot = await get_status_snapshot()
-        return snapshot["stats"], snapshot["activity"]
-    return await client.get_stats(), await _download_activity(client)
+    """Return downloader stats and activity from one shared fetch."""
+    snapshot = await client.get_status_snapshot()
+    return snapshot["stats"], snapshot["activity"]
 
 
 def _history_sort_key(item: dict[str, Any]) -> str:

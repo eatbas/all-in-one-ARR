@@ -411,9 +411,9 @@ def test_client_for_uses_context_connection_fields(db) -> None:
 
 
 def test_normalise_items_skips_invalid_and_duplicate_records() -> None:
-    assert engine._normalise_items("sonarr", "missing", [{}]) == []
+    assert engine._normalise_items("sonarr", [{}]) == []
     record = _sonarr_record(1, series_id=5, season=1, episode=1)
-    items = engine._normalise_items("sonarr", "upgrade", [record, dict(record)])
+    items = engine._normalise_items("sonarr", [record, dict(record)])
     assert [item.item_id for item in items] == ["1"]
 
 

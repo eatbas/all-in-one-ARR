@@ -8,8 +8,6 @@ from modules.findarr.models import FindarrItem
 
 def _item(**overrides) -> FindarrItem:
     base = dict(
-        app="sonarr",
-        mode="missing",
         item_id="1",
         title="t",
         monitored=True,
@@ -33,8 +31,6 @@ def test_build_units_episodes_emits_one_unit_per_item() -> None:
 
 def test_build_units_radarr_emits_movie_units() -> None:
     item = FindarrItem(
-        app="radarr",
-        mode="missing",
         item_id="9",
         title="Movie",
         monitored=False,

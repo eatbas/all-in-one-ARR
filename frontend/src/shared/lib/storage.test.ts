@@ -33,8 +33,8 @@ describe("storage helpers", () => {
   })
 
   it("writes a serialised value to localStorage", () => {
-    writeStoredItem("key", { value: true }, (v) => JSON.stringify(v))
-    expect(localStorage.getItem("key")).toBe('{"value":true}')
+    writeStoredItem("key", 42)
+    expect(localStorage.getItem("key")).toBe("42")
   })
 
   it("survives reading when accessing localStorage throws", () => {

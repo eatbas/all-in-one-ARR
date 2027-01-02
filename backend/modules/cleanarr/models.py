@@ -28,7 +28,6 @@ class QueueItem:
     download_id: str
     protocol: str
     title: str
-    status: str
     tracked_status: str
     tracked_state: str
     messages: tuple[str, ...]

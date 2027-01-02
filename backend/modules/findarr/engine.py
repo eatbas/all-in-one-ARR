@@ -470,7 +470,7 @@ async def _run_mode(
     monitored_only = app_settings["monitored_only"]
     skip_future = app_settings["skip_future"]
     records = await _wanted_records(client, app, mode, monitored_only=monitored_only)
-    items = _normalise_items(app, mode, records)
+    items = _normalise_items(app, records)
     granularity = _granularity_for(app, mode, app_settings)
     units = grouping.build_units(app, mode, items, granularity)
     ctx.db.findarr_prune_processed(
@@ -508,7 +508,7 @@ async def _run_mode(
     return result
 
 
-def _normalise_items(app: str, mode: str, records: list[dict]) -> list[FindarrItem]:
+def _normalise_items(app: str, records: list[dict]) -> list[FindarrItem]:
     """Normalise wanted records, keeping the first record for each item id.
 
     The upgrade mode merges two sources (cutoff-unmet and below the custom-format
@@ -518,7 +518,7 @@ def _normalise_items(app: str, mode: str, records: list[dict]) -> list[FindarrIt
     items: list[FindarrItem] = []
     seen: set[str] = set()
     for record in records:
-        item = normaliser(record, mode=mode)
+        item = normaliser(record)
         if item is not None and item.item_id not in seen:
             seen.add(item.item_id)
             items.append(item)

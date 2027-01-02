@@ -5,7 +5,7 @@ external contracts" and its Manual verification section:
 
 * ``GET /api/v3/queue?page=&pageSize=&includeUnknownSeriesItems=true`` (Sonarr) or
   ``includeUnknownMovieItems=true`` (Radarr) → ``{totalRecords, records[]}``. Each
-  record's ``id``, ``downloadId``, ``protocol``, ``title``, ``status``,
+  record's ``id``, ``downloadId``, ``protocol``, ``title``,
   ``trackedDownloadStatus``, ``trackedDownloadState``,
   ``statusMessages[{title, messages[]}]`` and ``outputPath`` are read. The
   ``statusMessages`` shape is verified (Context7, Sonarr
@@ -98,7 +98,6 @@ def _queue_item(app: str, record: dict[str, Any]) -> QueueItem | None:
         download_id=download_id,
         protocol=stripped_text(record.get("protocol")).lower(),
         title=stripped_text(record.get("title")),
-        status=stripped_text(record.get("status")),
         tracked_status=stripped_text(record.get("trackedDownloadStatus")).lower(),
         tracked_state=stripped_text(record.get("trackedDownloadState")),
         messages=_flatten_messages(record.get("statusMessages")),

@@ -28,23 +28,13 @@ _TVDB_GUID = re.compile(r"tvdb://(\d+)")
 
 
 class PlexClientError(RuntimeError):
-    """Raised when a Plex request cannot be completed.
-
-    ``status_code`` carries the HTTP status when Plex answered with an error
-    response (401 for a rejected token), and is ``None`` for transport failures,
-    an unconfigured connection and invalid payloads.
-    """
-
-    def __init__(self, message: str, *, status_code: int | None = None) -> None:
-        super().__init__(message)
-        self.status_code = status_code
+    """Raised when a Plex request cannot be completed."""
 
 
 class PlexShow(NamedTuple):
     """One show in a Plex TV library section."""
 
     rating_key: str
-    title: str
     tvdb_ids: frozenset[int]
 
 
@@ -229,7 +219,6 @@ class PlexClient:
             shows.append(
                 PlexShow(
                     rating_key=rating_key,
-                    title=stripped_text(item.get("title")),
                     tvdb_ids=frozenset(parse_tvdb_guid(item.get("Guid"))),
                 )
             )
@@ -273,13 +262,10 @@ class PlexClient:
         except (httpx.HTTPError, httpx.InvalidURL) as exc:
             raise PlexClientError(f"Connection to Plex failed: {exc}") from exc
         if response.status_code in (401, 403):
-            raise PlexClientError(
-                "Plex rejected the token", status_code=response.status_code
-            )
+            raise PlexClientError("Plex rejected the token")
         if response.status_code != 200:
             raise PlexClientError(
-                f"Plex returned HTTP {response.status_code} from {path}",
-                status_code=response.status_code,
+                f"Plex returned HTTP {response.status_code} from {path}"
             )
         try:
             data = response.json()

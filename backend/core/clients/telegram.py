@@ -44,24 +44,7 @@ _REDACTED = "[redacted]"
 
 
 class TelegramClientError(RuntimeError):
-    """Raised when a Telegram request cannot be completed.
-
-    ``status_code`` is Telegram's error code (or the HTTP status) when the API
-    answered with an error, and ``None`` for transport failures, an invalid or
-    missing token and unreadable payloads. ``retry_after`` is the number of
-    seconds Telegram asked the bot to wait after a 429, when given.
-    """
-
-    def __init__(
-        self,
-        message: str,
-        *,
-        status_code: int | None = None,
-        retry_after: int | None = None,
-    ) -> None:
-        super().__init__(message)
-        self.status_code = status_code
-        self.retry_after = retry_after
+    """Raised when a Telegram request cannot be completed."""
 
 
 def is_valid_chat_id(value: str) -> bool:
@@ -204,8 +187,7 @@ class TelegramClient:
             body = response.json()
         except ValueError:
             raise TelegramClientError(
-                f"Telegram returned an unreadable response (HTTP {response.status_code})",
-                status_code=response.status_code,
+                f"Telegram returned an unreadable response (HTTP {response.status_code})"
             ) from None
         if isinstance(body, dict) and body.get("ok") is True:
             return body.get("result")
@@ -240,6 +222,4 @@ def _api_error(body: Any, http_status: int, token: str) -> TelegramClientError:
         message = f"Telegram returned HTTP {code}"
         if description:
             message += f": {description}"
-    return TelegramClientError(
-        _redact(message, token), status_code=code, retry_after=retry_after
-    )
+    return TelegramClientError(_redact(message, token))

@@ -39,19 +39,15 @@ export function readStoredItem<T>(
 }
 
 /**
- * Write a preference to `localStorage`. Serialises with `String` by default.
- * Does nothing when storage is unavailable or `setItem` throws (for example a
- * quota error).
+ * Write a preference to `localStorage`, where it is stored as a string. Does
+ * nothing when storage is unavailable or `setItem` throws (for example a quota
+ * error).
  */
-export function writeStoredItem<T>(
-  key: string,
-  value: T,
-  serialize: (value: T) => string = String,
-): void {
+export function writeStoredItem(key: string, value: string | number): void {
   const storage = getLocalStorage()
   if (!storage) return
   try {
-    storage.setItem(key, serialize(value))
+    storage.setItem(key, String(value))
   } catch {
     // Storage denied or quota exceeded — keep the UI working without the pref.
   }

@@ -1,5 +1,4 @@
 import { Badge } from "@/shared/components/ui/badge"
-import { cn } from "@/shared/lib/utils"
 
 /** Visual state of a managed service or Trakt connection pill. */
 export type ConnectionState = "connected" | "offline" | "not-set" | "checking"
@@ -24,7 +23,6 @@ interface ConnectionBadgeProps {
   detail?: string
   /** Per-state label overrides; defaults are used for any omitted state. */
   labels?: Partial<Record<ConnectionState, string>>
-  className?: string
 }
 
 /** A small outline badge that maps a connection state to a label and colour. */
@@ -32,15 +30,10 @@ export function ConnectionBadge({
   state,
   detail,
   labels,
-  className,
 }: ConnectionBadgeProps) {
   const label = labels?.[state] ?? DEFAULT_LABELS[state]
   return (
-    <Badge
-      variant="outline"
-      className={cn(STATE_STYLES[state], className)}
-      title={detail}
-    >
+    <Badge variant="outline" className={STATE_STYLES[state]} title={detail}>
       {label}
     </Badge>
   )

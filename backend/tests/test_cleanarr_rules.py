@@ -25,7 +25,6 @@ def _item(**overrides) -> QueueItem:
         "download_id": "nzo_1",
         "protocol": "usenet",
         "title": "Show.S01E01.1080p",
-        "status": "completed",
         "tracked_status": "warning",
         "tracked_state": "importBlocked",
         "messages": ("Show.S01E01.mkv", "Episode was not found"),

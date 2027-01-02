@@ -153,25 +153,6 @@ class QbittorrentClient:
             ),
         }
 
-    async def get_download_activity(
-        self,
-        *,
-        history_limit: int = DOWNLOAD_HISTORY_LIMIT,
-        queue_limit: int = QUEUE_ITEM_LIMIT,
-    ) -> dict[str, Any]:
-        """Return display-safe queue and completed-download history."""
-        api_key = self._api_key.strip()
-        if not api_key:
-            return _empty_activity()
-        torrent_data = await self._fetch_torrents(api_key)
-        if torrent_data is None:
-            return _empty_activity()
-        return _activity_from_torrents(
-            torrent_data,
-            history_limit=history_limit,
-            queue_limit=queue_limit,
-        )
-
     async def pause(self) -> bool:
         """Stop all torrents; return whether qBittorrent accepted the command."""
         return await self._send_torrent_command("stop")
@@ -224,27 +205,6 @@ class QbittorrentClient:
         ):
             return None
         return transfer_data, torrent_data
-
-    async def _fetch_torrents(self, api_key: str) -> list[dict[str, Any]] | None:
-        """Fetch the torrent list used by standalone activity callers."""
-        try:
-            response = await self._client.get(
-                f"{self._base_url}/api/v2/torrents/info",
-                headers=self._headers(api_key),
-            )
-        except httpx.HTTPError:
-            return None
-        if response.status_code != 200:
-            return None
-        try:
-            torrent_data = response.json()
-        except ValueError:
-            return None
-        if not isinstance(torrent_data, list) or not all(
-            isinstance(torrent, dict) for torrent in torrent_data
-        ):
-            return None
-        return torrent_data
 
     def _headers(self, api_key: str) -> dict[str, str]:
         """Return the authenticated headers shared by qBittorrent requests."""

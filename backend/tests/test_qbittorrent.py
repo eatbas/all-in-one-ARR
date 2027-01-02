@@ -339,7 +339,8 @@ async def test_get_status_snapshot_offline_payload_returns_offline() -> None:
 
 
 @respx.mock
-async def test_get_download_activity_parses_queue_and_history_items() -> None:
+async def test_status_snapshot_activity_parses_queue_and_history_items() -> None:
+    respx.get(_TRANSFER).mock(return_value=httpx.Response(200, json={}))
     route = respx.get(_TORRENTS).mock(
         return_value=httpx.Response(
             200,
@@ -389,7 +390,7 @@ async def test_get_download_activity_parses_queue_and_history_items() -> None:
         )
     )
 
-    result = await make_client().get_download_activity()
+    result = (await make_client().get_status_snapshot())["activity"]
 
     assert route.calls.last.request.headers["Authorization"] == f"Bearer {_KEY}"
     assert result["queue"] == [
@@ -417,7 +418,8 @@ async def test_get_download_activity_parses_queue_and_history_items() -> None:
 
 
 @respx.mock
-async def test_get_download_activity_applies_limits_and_queue_order() -> None:
+async def test_status_snapshot_activity_applies_limits_and_queue_order() -> None:
+    respx.get(_TRANSFER).mock(return_value=httpx.Response(200, json={}))
     respx.get(_TORRENTS).mock(
         return_value=httpx.Response(
             200,
@@ -446,7 +448,8 @@ async def test_get_download_activity_applies_limits_and_queue_order() -> None:
         )
     )
 
-    result = await make_client().get_download_activity(history_limit=1, queue_limit=2)
+    snapshot = await make_client().get_status_snapshot(history_limit=1, queue_limit=2)
+    result = snapshot["activity"]
 
     assert [item["name"] for item in result["queue"]] == ["Active", "Queued"]
     assert [item["name"] for item in result["history"]] == ["Queued"]
@@ -457,45 +460,10 @@ async def test_get_download_activity_applies_limits_and_queue_order() -> None:
 
 
 @respx.mock
-async def test_get_download_activity_blank_key_returns_empty_without_request() -> None:
-    route = respx.get(_TORRENTS).mock(return_value=httpx.Response(200, json=[]))
-    result = await make_client(api_key=" ").get_download_activity()
-    assert result == {"queue": [], "queue_total": 0, "history": []}
-    assert not route.called
-
-
-@respx.mock
-async def test_get_download_activity_invalid_payload_returns_empty() -> None:
-    respx.get(_TORRENTS).mock(return_value=httpx.Response(200, json={"bad": True}))
-    result = await make_client().get_download_activity()
-    assert result == {"queue": [], "queue_total": 0, "history": []}
-
-
-@respx.mock
-async def test_get_download_activity_network_error_returns_empty() -> None:
-    respx.get(_TORRENTS).mock(side_effect=httpx.ConnectError("down"))
-    result = await make_client().get_download_activity()
-    assert result == {"queue": [], "queue_total": 0, "history": []}
-
-
-@respx.mock
-async def test_get_download_activity_non_200_returns_empty() -> None:
-    respx.get(_TORRENTS).mock(return_value=httpx.Response(500))
-    result = await make_client().get_download_activity()
-    assert result == {"queue": [], "queue_total": 0, "history": []}
-
-
-@respx.mock
-async def test_get_download_activity_invalid_json_returns_empty() -> None:
-    respx.get(_TORRENTS).mock(return_value=httpx.Response(200, text="not json"))
-    result = await make_client().get_download_activity()
-    assert result == {"queue": [], "queue_total": 0, "history": []}
-
-
-@respx.mock
-async def test_get_download_activity_strips_text_and_falls_back_for_non_strings() -> (
+async def test_status_snapshot_activity_strips_text_and_falls_back_for_non_strings() -> (
     None
 ):
+    respx.get(_TRANSFER).mock(return_value=httpx.Response(200, json={}))
     respx.get(_TORRENTS).mock(
         return_value=httpx.Response(
             200,
@@ -519,7 +487,7 @@ async def test_get_download_activity_strips_text_and_falls_back_for_non_strings(
         )
     )
 
-    result = await make_client().get_download_activity()
+    result = (await make_client().get_status_snapshot())["activity"]
 
     assert [(item["id"], item["name"], item["status"]) for item in result["queue"]] == [
         # A non-string hash falls back to the stripped name; internal

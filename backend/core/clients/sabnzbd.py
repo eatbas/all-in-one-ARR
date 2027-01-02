@@ -105,7 +105,13 @@ class SabnzbdClient:
         history_limit: int = DOWNLOAD_HISTORY_LIMIT,
         queue_limit: int = QUEUE_ITEM_LIMIT,
     ) -> dict[str, Any]:
-        """Return aggregate stats and activity from one queue request."""
+        """Return aggregate stats and activity from one queue request.
+
+        The queue is fetched unlimited (``limit=0``) rather than pre-truncated by
+        SABnzbd: the uncapped depth is needed for ``queue_total``, and the speed
+        attribution in :func:`_queue_activity` has to see the whole queue to find
+        the downloading slot.
+        """
         queue = await self._queue_payload(limit=0)
         history_slots = await self._history_slots(limit=max(history_limit, 0))
         history = [_history_item(slot) for slot in history_slots]
@@ -122,30 +128,6 @@ class SabnzbdClient:
                 "queue_total": queue_total,
                 "history": history,
             },
-        }
-
-    async def get_download_activity(
-        self,
-        *,
-        history_limit: int = DOWNLOAD_HISTORY_LIMIT,
-        queue_limit: int = QUEUE_ITEM_LIMIT,
-    ) -> dict[str, Any]:
-        """Return display-safe queue and completed-download history.
-
-        The queue is fetched unlimited (``limit=0``) rather than pre-truncated by
-        SABnzbd: the uncapped depth is needed for ``queue_total``, and the speed
-        attribution in :func:`_queue_activity` has to see the whole queue to find
-        the downloading slot.
-        """
-        queue = await self._queue_payload(limit=0)
-        history_slots = await self._history_slots(limit=max(history_limit, 0))
-        queue_items, queue_total = (
-            ([], 0) if queue is None else _queue_activity(queue, limit=queue_limit)
-        )
-        return {
-            "queue": queue_items,
-            "queue_total": queue_total,
-            "history": [_history_item(slot) for slot in history_slots],
         }
 
     async def _queue_payload(self, *, limit: int) -> dict[str, Any] | None:

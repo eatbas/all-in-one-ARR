@@ -125,10 +125,10 @@ def test_downloaded_episodes_need_a_file_and_monitoring_when_required() -> None:
 
 def test_index_plex_shows_maps_every_tvdb_id_to_unique_keys() -> None:
     shows = [
-        PlexShow("100", "Show", frozenset({11})),
-        PlexShow("200", "Show 4K", frozenset({11, 12})),
-        PlexShow("100", "Show (dupe)", frozenset({11})),
-        PlexShow("300", "No ids", frozenset()),
+        PlexShow("100", frozenset({11})),
+        PlexShow("200", frozenset({11, 12})),
+        PlexShow("100", frozenset({11})),
+        PlexShow("300", frozenset()),
     ]
     assert index_plex_shows(shows) == {11: ["100", "200"], 12: ["200"]}
 

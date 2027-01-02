@@ -21,7 +21,7 @@ def _is_future(value: str | None) -> bool:
     return parsed.astimezone(UTC) > datetime.now(UTC)
 
 
-def normalise(record: dict[str, Any], *, mode: str) -> FindarrItem | None:
+def normalise(record: dict[str, Any]) -> FindarrItem | None:
     """Convert a Sonarr wanted record into a Findarr item."""
     episode_raw = record.get("episode")
     episode = episode_raw if isinstance(episode_raw, dict) else record
@@ -51,8 +51,6 @@ def normalise(record: dict[str, Any], *, mode: str) -> FindarrItem | None:
     if series_id is None and isinstance(series, dict):
         series_id = parse_int(series.get("id"))
     return FindarrItem(
-        app="sonarr",
-        mode=mode,
         item_id=str(episode_id),
         title=label,
         monitored=monitored,

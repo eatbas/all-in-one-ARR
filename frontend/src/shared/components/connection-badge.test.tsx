@@ -51,12 +51,4 @@ describe("ConnectionBadge", () => {
     expect(badge).toHaveClass("border-amber-500/40")
     expect(badge).toHaveClass("text-amber-600")
   })
-
-  it("merges an external className with the state styling", () => {
-    render(<ConnectionBadge state="connected" className="ml-2 uppercase" />)
-    const badge = screen.getByText("Connected")
-    expect(badge).toHaveClass("border-emerald-500/40")
-    expect(badge).toHaveClass("ml-2")
-    expect(badge).toHaveClass("uppercase")
-  })
 })

@@ -587,6 +587,14 @@ class FakeDeletarrArr:
         self.closed = True
 
 
+_STUB_CLIENT_STATS = {
+    "online": True,
+    "speed_mbps": 0,
+    "active_downloads": 0,
+    "queue_size": 0,
+}
+
+
 class StubService(_LazyMocks):
     """Minimal stand-in for the simple connection-test clients.
 
@@ -619,12 +627,11 @@ class StubService(_LazyMocks):
             return_value={"imdb_rating": None, "imdb_votes": None}
         ),
         "key_count": lambda: MagicMock(return_value=1),
-        "get_stats": lambda: AsyncMock(
+        "get_stats": lambda: AsyncMock(return_value=dict(_STUB_CLIENT_STATS)),
+        "get_status_snapshot": lambda: AsyncMock(
             return_value={
-                "online": True,
-                "speed_mbps": 0,
-                "active_downloads": 0,
-                "queue_size": 0,
+                "stats": dict(_STUB_CLIENT_STATS),
+                "activity": {"queue": [], "queue_total": 0, "history": []},
             }
         ),
         "pause": lambda: AsyncMock(return_value=True),
